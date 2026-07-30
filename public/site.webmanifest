@@ -1,0 +1,21 @@
+{
+  "name": "Spin Fighter: Reel Fury",
+  "short_name": "Spin Fighter",
+  "description": "Неоновый файтинг, где каждый удар решают боевые барабаны.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#08060d",
+  "theme_color": "#08060d",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
