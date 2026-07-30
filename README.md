@@ -2,9 +2,15 @@
 
 Готовая Telegram Mini App-версия игры **Spin Fighter: Reel Fury**. Приложение остаётся обычным статическим сайтом и одновременно использует Telegram WebApp SDK, когда открыто внутри Telegram.
 
-**Играть:** https://jimbokl.github.io/spin-fighter-reel-fury/
+**Запустить в Telegram:** https://t.me/SpinFighterReelFuryBot?startapp
+
+**Прямая ссылка Mini App:** https://t.me/SpinFighterReelFuryBot/arena
+
+**Открыть веб-версию:** https://jimbokl.github.io/spin-fighter-reel-fury/
 
 ![Spin Fighter: Reel Fury](public/og.png)
+
+![Демонстрация боя](public/demo.gif)
 
 ## Локальный запуск
 
@@ -25,13 +31,11 @@ npm run build
 
 В репозитории уже настроен `.github/workflows/deploy-pages.yml`: каждый push в `main` собирает игру и публикует её через GitHub Pages.
 
-## Подключение к Telegram
+## Telegram-релиз
 
-1. Создайте бота через [@BotFather](https://t.me/BotFather), если его ещё нет.
-2. Опубликуйте приложение и получите публичный HTTPS-адрес.
-3. В BotFather используйте `/newapp`, чтобы создать Main Mini App, либо `/setmenubutton`, чтобы добавить запуск в меню бота.
-4. Передайте BotFather опубликованный HTTPS-адрес приложения.
-5. Откройте Mini App из профиля или меню бота и проверьте его на iOS, Android и Telegram Desktop.
+Mini App опубликован и подключён к боту [@SpinFighterReelFuryBot](https://t.me/SpinFighterReelFuryBot): настроены Main Mini App, короткая ссылка `arena`, кнопка меню `⚡ Играть`, описание, аватар, обложка и демонстрационный GIF.
+
+Релизные материалы для BotFather находятся в `public/app-cover.png` и `public/demo.gif`.
 
 ## Что уже подключено
 
