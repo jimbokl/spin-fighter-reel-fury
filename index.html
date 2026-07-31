@@ -26,7 +26,7 @@
 <link rel="manifest" href="./site.webmanifest">
 <style>
 /* ═══════════════════════════════════════════════════════════
-   SPIN FIGHTER: REEL FURY — v2.0 «House of Champions»
+   SPIN FIGHTER: REEL FURY — v2.1 «Standard View»
    Тёмное неоновое казино · золото, дым и электричество
    ═══════════════════════════════════════════════════════════ */
 :root {
@@ -68,9 +68,10 @@ html { height:100%; overflow:hidden; background:#08060d; }
 body {
   width:100%;
   height:100vh;
-  height:var(--tg-viewport-stable-height, 100vh);
-  min-height:100vh;
-  min-height:var(--tg-viewport-height, 100vh);
+  height:var(--app-viewport-height, var(--tg-viewport-height, 100vh));
+  min-height:0;
+  max-height:100vh;
+  max-height:var(--app-viewport-height, var(--tg-viewport-height, 100vh));
   overflow:hidden;
   font-family:'Segoe UI', system-ui, -apple-system, sans-serif;
   background: var(--bg);
@@ -83,8 +84,9 @@ body {
 }
 @supports (height:100dvh) {
   body {
-    height:var(--tg-viewport-stable-height, 100dvh);
-    min-height:var(--tg-viewport-height, 100dvh);
+    height:var(--app-viewport-height, var(--tg-viewport-height, 100dvh));
+    min-height:0;
+    max-height:var(--app-viewport-height, var(--tg-viewport-height, 100dvh));
   }
 }
 
@@ -120,6 +122,10 @@ body::after {
     var(--tg-content-safe-area-inset-right, 0px)
     var(--tg-content-safe-area-inset-bottom, 0px)
     var(--tg-content-safe-area-inset-left, 0px);
+  padding-top:max(var(--tg-content-safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+  padding-right:max(var(--tg-content-safe-area-inset-right, 0px), env(safe-area-inset-right, 0px));
+  padding-bottom:max(var(--tg-content-safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  padding-left:max(var(--tg-content-safe-area-inset-left, 0px), env(safe-area-inset-left, 0px));
 }
 #game {
   width:100%; max-width:940px; height:100%; max-height:720px;
@@ -679,8 +685,11 @@ body::after {
 /* ═══ ЭКРАН РЕЗУЛЬТАТА ════════════════════════════════ */
 .result-overlay {
   position:absolute; inset:0; z-index:100;
-  display:none; flex-direction:column; align-items:center; justify-content:center;
+  display:none; flex-direction:column; align-items:center; justify-content:flex-start;
   padding:20px 14px calc(20px + var(--tg-content-safe-area-inset-bottom, 0px)); overflow-y:auto;
+  padding-top:max(20px, var(--tg-content-safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+  padding-bottom:max(20px, var(--tg-content-safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
   background:radial-gradient(ellipse at center, rgba(20,12,30,.85), rgba(0,0,0,.95));
   backdrop-filter:blur(14px);
 }
@@ -754,6 +763,33 @@ body::after {
 .loadout-chip strong { color:var(--text); font-size:.55rem; }
 .reward-line { margin:-2px 0 10px; color:var(--gold); font-size:.65rem; text-align:center; }
 
+/* ── Нативный demo-оффер в естественной паузе после боя ── */
+.demo-offer {
+  width:100%; max-width:670px; margin:0 auto 12px; padding:9px;
+  display:grid; grid-template-columns:112px minmax(0,1fr) auto; align-items:center; gap:10px;
+  border:1px solid rgba(51,220,234,.20); border-radius:13px;
+  background:rgba(14,12,22,.96); box-shadow:0 10px 28px rgba(0,0,0,.35);
+}
+.demo-offer[hidden] { display:none; }
+.demo-offer-media {
+  width:112px; height:58px; overflow:hidden; border-radius:9px;
+  border:1px solid rgba(255,255,255,.10); background:#0a0810;
+}
+.demo-offer-media img { width:100%; height:100%; display:block; object-fit:cover; object-position:left center; }
+.demo-offer.image-missing { grid-template-columns:minmax(0,1fr) auto; }
+.demo-offer-copy { min-width:0; }
+.demo-offer-kicker { color:#7ee8ef; font-size:.47rem; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
+.demo-offer-title { margin-top:2px; color:#fff3cc; font-size:.69rem; font-weight:900; line-height:1.15; }
+.demo-offer-desc { margin-top:3px; color:var(--text-dim); font-size:.52rem; line-height:1.35; }
+.demo-offer-disclosure { margin-top:3px; color:var(--text-faint); font-size:.45rem; line-height:1.3; }
+.demo-offer-cta { min-height:40px; white-space:nowrap; padding:8px 12px; color:#071014; border-color:rgba(51,220,234,.55); background:#71e7ee; }
+
+@media (max-width:520px) {
+  .demo-offer { grid-template-columns:82px minmax(0,1fr); gap:8px; }
+  .demo-offer-media { width:82px; height:54px; }
+  .demo-offer-cta { grid-column:1 / -1; width:100%; min-height:44px; }
+}
+
 /* ═══ ЭКРАН СТАРТА ════════════════════════════════════ */
 .intro-overlay {
   position:absolute; inset:0; z-index:110;
@@ -814,6 +850,56 @@ body::after {
 .campaign-meta { color:var(--text-faint); font-size:.54rem; white-space:nowrap; }
 .combat-rule { margin:-5px 0 10px; color:var(--text-faint); font-size:.54rem; letter-spacing:.05em; text-align:center; }
 .combat-rule b { color:var(--gold); font-weight:700; }
+.intro-actions { display:flex; align-items:center; justify-content:center; gap:7px; flex-wrap:wrap; }
+.intro-utility { margin-top:8px; display:flex; align-items:center; justify-content:center; gap:7px; }
+.btn-soft {
+  border-color:rgba(255,255,255,.1); color:var(--text-dim);
+  background:rgba(255,255,255,.035); font-size:.58rem; padding:6px 10px;
+}
+/* ═══ СПРАВОЧНИК / ПЕРВЫЙ ЗАПУСК ═══════════════════ */
+.guide-overlay {
+  position:absolute; inset:0; z-index:180; display:none; align-items:center; justify-content:center;
+  padding:12px; background:rgba(4,2,8,.92); backdrop-filter:blur(14px);
+}
+.guide-overlay.show { display:flex; animation:fadeUp .26s var(--ease-out); }
+.guide-sheet {
+  width:100%; max-width:590px; max-height:100%; overflow-y:auto; padding:15px;
+  border-radius:18px; color:var(--text);
+  background:linear-gradient(165deg,rgba(27,17,39,.98),rgba(9,6,14,.99));
+  border:1px solid rgba(232,193,99,.28); box-shadow:0 24px 80px rgba(0,0,0,.75);
+}
+.guide-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.guide-kicker { color:var(--gold); font-size:.5rem; letter-spacing:.16em; text-transform:uppercase; }
+.guide-title { margin-top:2px; font-size:1.25rem; font-weight:900; letter-spacing:.03em; }
+.guide-close { flex:none; width:34px; height:34px; padding:0; border-radius:50%; }
+.guide-lead { margin:8px 0 11px; color:var(--text-dim); font-size:.66rem; line-height:1.45; }
+.guide-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.guide-step {
+  padding:9px; border-radius:11px; background:rgba(255,255,255,.035);
+  border:1px solid rgba(255,255,255,.075); font-size:.58rem; line-height:1.38; color:var(--text-dim);
+}
+.guide-step b { display:block; margin-bottom:3px; color:#fff0be; font-size:.62rem; }
+.guide-number { color:var(--gold); margin-right:4px; }
+.guide-rule {
+  margin:10px 0; padding:8px 10px; border-radius:10px; text-align:center;
+  color:#f6e6b8; font-size:.62rem; letter-spacing:.04em;
+  background:linear-gradient(90deg,rgba(255,92,82,.10),rgba(189,92,245,.10),rgba(51,220,234,.10));
+  border:1px solid rgba(232,193,99,.14);
+}
+.guide-section-title { margin:11px 0 6px; color:var(--gold); font-size:.54rem; text-transform:uppercase; letter-spacing:.14em; }
+.guide-stances { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.guide-stance { padding:7px; border-radius:9px; background:rgba(255,255,255,.03); color:var(--text-dim); font-size:.54rem; line-height:1.35; }
+.guide-stance img { width:25px; height:25px; float:left; margin:0 6px 5px 0; object-fit:cover; border-radius:6px; }
+.guide-stance strong { color:var(--text); }
+.guide-symbols { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.guide-symbol {
+  min-width:0; padding:6px; border-radius:9px; background:rgba(255,255,255,.03);
+  border:1px solid rgba(255,255,255,.06); color:var(--text-dim); font-size:.48rem; line-height:1.3;
+}
+.guide-symbol img { width:30px; height:30px; float:left; margin:0 6px 4px 0; object-fit:cover; border-radius:7px; }
+.guide-symbol strong { display:block; color:var(--text); font-size:.54rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.guide-footer { display:flex; justify-content:center; margin-top:12px; }
+.guide-footer .btn-spin { margin-left:0; }
 
 /* ═══ ПОРТРЕТНЫЙ РЕЖИМ НА ТЕЛЕФОНЕ ══════════════════ */
 .orientation-gate {
@@ -879,6 +965,10 @@ body::after {
   .loot-desc { font-size:.5rem; }
   .stat-card { min-width:66px; padding:6px 8px; }
   .stat-card .sv { font-size:1.05rem; }
+  .guide-sheet { padding:12px; }
+  .guide-steps { grid-template-columns:1fr; }
+  .guide-step { padding:7px 8px; }
+  .guide-symbols { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width:680px) and (min-height:700px) {
   .reel { width:94px; --cell:32px; }
@@ -1058,6 +1148,7 @@ body::after {
       <button class="btn btn-stance" data-stance="defense" aria-pressed="false" data-tip="Урон ×0.82 · входящий урон −15% · +12 гварда"><span class="st-ic">🛡️</span>Оборона</button>
       <div class="divider-v"></div>
       <button class="btn btn-icon" id="soundBtn" aria-label="Выключить звук" aria-pressed="true" data-tip="Звук вкл/выкл">🔊</button>
+      <button class="btn btn-icon" id="helpBtn" aria-label="Открыть справочник" data-tip="Приёмы и правила">?</button>
       <button class="btn btn-ultimate" id="ultimateBtn" aria-label="Активировать ультимейт" aria-pressed="false" data-tip="При полном заряде удваивает урон следующего столкновения">⚡ ULT</button>
       <button class="btn btn-spin" id="spinBtn" aria-label="Запустить барабаны" data-tip="Пробел — запустить барабаны">▶ SPIN</button>
     </div>
@@ -1092,11 +1183,22 @@ body::after {
       <div class="loot-grid" id="lootChoices"></div>
       <div class="camp-actions" aria-label="Услуги между боями">
         <button class="btn camp-action" id="rerollLootBtn" type="button">↻ Новый лут · 4 🪙</button>
+        <button class="btn camp-action" id="salvageLootBtn" type="button">Разобрать всё · +2 🪙</button>
         <button class="btn camp-action" id="campHealBtn" type="button">✚ Перевязка · 6 🪙</button>
       </div>
       <div class="camp-hint" id="campHint">Монеты можно потратить перед следующим боем</div>
     </div>
     <div class="loadout-strip" id="resultLoadout"></div>
+    <aside class="demo-offer" id="demoOfferCard" aria-label="Демонстрационный рекламный оффер" hidden>
+      <div class="demo-offer-media"><img id="demoOfferImage" src="" alt="" loading="lazy"></div>
+      <div class="demo-offer-copy">
+        <div class="demo-offer-kicker" id="demoOfferKicker">ДЕМО · РЕКЛАМА · ADCOMBO</div>
+        <div class="demo-offer-title" id="demoOfferTitle"></div>
+        <div class="demo-offer-desc" id="demoOfferDescription"></div>
+        <div class="demo-offer-disclosure" id="demoOfferDisclosure"></div>
+      </div>
+      <button class="btn demo-offer-cta" id="demoOfferCta" type="button">Открыть оффер</button>
+    </aside>
     <button class="btn btn-spin" id="restartBtn" aria-label="Начать новый бой" data-tip="Начать новый бой">Сыграть ещё</button>
   </div>
 
@@ -1120,7 +1222,12 @@ body::after {
     </div>
     <div class="loadout-strip" id="introLoadout"></div>
     <div class="combat-rule"><b>УДАР</b> › КОНТРОЛЬ › ЗАЩИТА › <b>УДАР</b></div>
-    <button class="btn btn-spin" id="startBtn" aria-label="Начать забег" style="margin-left:0;">Начать забег</button>
+    <div class="intro-actions">
+      <button class="btn btn-spin" id="startBtn" aria-label="Начать забег" style="margin-left:0;">Начать забег</button>
+    </div>
+    <div class="intro-utility">
+      <button class="btn btn-soft" id="guideIntroBtn" type="button">? Как играть</button>
+    </div>
     <div class="telegram-profile" id="telegramProfile" hidden>
       <span class="tg-dot"></span>
       <span>Игрок: <b id="telegramUserName"></b></span>
@@ -1128,6 +1235,35 @@ body::after {
     <div class="intro-keys">
       <kbd>Space</kbd> спин · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> барабан · <kbd>↑</kbd><kbd>↓</kbd> нудж<br>
       <kbd>H</kbd> холд · <kbd>Enter</kbd> разрешить
+    </div>
+  </div>
+
+  <!-- ═══ СПРАВОЧНИК ═══ -->
+  <div class="guide-overlay" id="guideOverlay" aria-hidden="true">
+    <div class="guide-sheet" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+      <div class="guide-head">
+        <div>
+          <div class="guide-kicker">Бойцовский справочник</div>
+          <div class="guide-title" id="guideTitle">Три решения до удара</div>
+        </div>
+        <button class="btn btn-soft guide-close" id="guideCloseBtn" type="button" aria-label="Закрыть справочник">×</button>
+      </div>
+      <div class="guide-lead">Ты не управляешь случайностью целиком — ты превращаешь выпавшую линию в лучший возможный приём.</div>
+      <div class="guide-steps">
+        <div class="guide-step"><b><span class="guide-number">1.</span>Стойка + SPIN</b>Агрессия давит, Техника возвращает Фокус, Оборона переживает тяжёлые линии.</div>
+        <div class="guide-step"><b><span class="guide-number">2.</span>Коррекция</b>Выбери барабан 1–3. Нудж сдвигает символ, Холд сохраняет его на следующий спин.</div>
+        <div class="guide-step"><b><span class="guide-number">3.</span>Разрешить</b>Три пары символов сталкиваются слева направо. Комбо усиливает всю линию.</div>
+      </div>
+      <div class="guide-rule"><b>Strike</b> › Control › Guard › <b>Strike</b> · Fuel даёт ресурс · Chaos меняет правила</div>
+      <div class="guide-section-title">Стойки</div>
+      <div class="guide-stances">
+        <div class="guide-stance"><img src="./art/symbols/jab.webp" alt=""><strong>Агрессия</strong><br>×1.20 урон, но +12% входящего.</div>
+        <div class="guide-stance"><img src="./art/symbols/focus.webp" alt=""><strong>Техника</strong><br>Баланс, +2 Фокуса за раунд.</div>
+        <div class="guide-stance"><img src="./art/symbols/block.webp" alt=""><strong>Оборона</strong><br>−15% входящего, +12 гварда.</div>
+      </div>
+      <div class="guide-section-title">Все символы</div>
+      <div class="guide-symbols" id="guideSymbols"></div>
+      <div class="guide-footer"><button class="btn btn-spin" id="guideDoneBtn" type="button">Понятно — в бой</button></div>
     </div>
   </div>
 
@@ -1142,6 +1278,7 @@ body::after {
 
 <!-- Self-hosted SDK: avoids a parser-blocking dependency on telegram.org in mobile WebViews. -->
 <script vite-ignore src="./telegram-web-app.js"></script>
+<script vite-ignore src="./runtime-config.js"></script>
 <script>
 // ES5-compatible first paint guard: Telegram must dismiss its native loader even
 // when the game engine cannot start in an outdated Android System WebView.
@@ -1163,19 +1300,135 @@ body::after {
 'use strict';
 
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CONFIG = window.SPIN_FIGHTER_CONFIG || {};
+const TELEMETRY_KEY = 'spin-fighter:telemetry:v1';
+const ATTRIBUTION_KEY = 'spin-fighter:attribution:v1';
+
+function clampInt(value, min, max, fallback) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(number)));
+}
+
+function queryValue(name) {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = new RegExp('[?&]' + escaped + '=([^&#]*)').exec(window.location.search || '');
+  if (!match) return '';
+  try { return decodeURIComponent(match[1].replace(/\+/g, ' ')); } catch (_) { return match[1]; }
+}
+
+function safeToken(value) {
+  const token = String(value || '').trim();
+  return /^[A-Za-z0-9_-]{1,128}$/.test(token) ? token : '';
+}
+
+const Telemetry = {
+  sessionId:'', attribution:null, queue:[], sending:false, firstActionSent:false,
+
+  init() {
+    this.sessionId = 's-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 0xFFFFFF).toString(36);
+    try {
+      const raw = localStorage.getItem(TELEMETRY_KEY);
+      const saved = raw ? JSON.parse(raw) : [];
+      this.queue = Array.isArray(saved) ? saved.slice(-200) : [];
+    } catch (_) { this.queue = []; }
+    this.attribution = this.resolveAttribution();
+    this.track('app_open', {
+      environment:String(CONFIG.environment || 'production'),
+      has_start_param:Boolean(this.attribution.lastTouch)
+    });
+  },
+
+  resolveAttribution() {
+    let startParam = '';
+    try {
+      const app = window.Telegram && window.Telegram.WebApp;
+      startParam = safeToken(app && app.initDataUnsafe && app.initDataUnsafe.start_param);
+    } catch (_) {}
+    if (!startParam) startParam = safeToken(queryValue('tgWebAppStartParam'));
+    if (!startParam) startParam = safeToken(queryValue('startapp'));
+    if (!startParam) startParam = safeToken(queryValue('start_param'));
+
+    let saved = { firstTouch:'', lastTouch:'', firstSeenAt:0, lastSeenAt:0 };
+    try {
+      const raw = localStorage.getItem(ATTRIBUTION_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === 'object') {
+        saved.firstTouch = safeToken(parsed.firstTouch);
+        saved.lastTouch = safeToken(parsed.lastTouch);
+        saved.firstSeenAt = clampInt(parsed.firstSeenAt, 0, Date.now(), 0);
+        saved.lastSeenAt = clampInt(parsed.lastSeenAt, 0, Date.now(), 0);
+      }
+    } catch (_) {}
+    if (startParam) {
+      if (!saved.firstTouch) { saved.firstTouch = startParam; saved.firstSeenAt = Date.now(); }
+      saved.lastTouch = startParam;
+      saved.lastSeenAt = Date.now();
+      try { localStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(saved)); } catch (_) {}
+    }
+    return saved;
+  },
+
+  track(name, properties) {
+    const event = {
+      id:'e-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 0xFFFFFF).toString(36),
+      name:String(name || '').slice(0, 64),
+      at:Date.now(),
+      sessionId:this.sessionId,
+      firstTouch:this.attribution ? this.attribution.firstTouch : '',
+      lastTouch:this.attribution ? this.attribution.lastTouch : '',
+      properties:properties && typeof properties === 'object' ? properties : {}
+    };
+    this.queue.push(event);
+    if (this.queue.length > 200) this.queue = this.queue.slice(-200);
+    this.persist();
+    if (CONFIG.analyticsEndpoint && this.queue.length >= 8) this.flush();
+    return event.id;
+  },
+
+  firstAction(action) {
+    if (this.firstActionSent) return;
+    this.firstActionSent = true;
+    this.track('first_action', { action:String(action || '').slice(0, 32) });
+  },
+
+  persist() {
+    try { localStorage.setItem(TELEMETRY_KEY, JSON.stringify(this.queue)); } catch (_) {}
+  },
+
+  flush() {
+    const endpoint = String(CONFIG.analyticsEndpoint || '');
+    if (!endpoint || this.sending || !this.queue.length || typeof window.fetch !== 'function') return;
+    this.sending = true;
+    const batch = this.queue.slice(0, 40);
+    window.fetch(endpoint, {
+      method:'POST', headers:{ 'Content-Type':'application/json' },
+      body:JSON.stringify({ schemaVersion:1, events:batch }), keepalive:true
+    }).then(response => {
+      if (!response.ok) throw new Error('telemetry_http_' + response.status);
+      this.queue.splice(0, batch.length);
+      this.persist();
+    }).catch(function() {}).then(() => { this.sending = false; });
+  },
+
+  snapshot() { return this.queue.slice(); }
+};
 
 function createGameRng(seed) {
   let state = (seed === undefined ? Date.now() : Number(seed)) >>> 0;
   if (window.crypto && typeof window.crypto.getRandomValues === 'function' && seed === undefined) {
     try { const values = new Uint32Array(1); window.crypto.getRandomValues(values); state = values[0]; } catch (_) {}
   }
-  return function() {
+  const next = function() {
     state += 0x6D2B79F5;
     let t = state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  next.getState = function() { return state >>> 0; };
+  next.setState = function(value) { state = Number(value) >>> 0; };
+  return next;
 }
 
 // ─── TELEGRAM MINI APP ───────────────────────────────
@@ -1203,6 +1456,13 @@ const TelegramBridge = {
     return undefined;
   },
 
+  syncViewport() {
+    const height = Number(this.app && this.app.viewportHeight);
+    if (Number.isFinite(height) && height > 0) {
+      document.documentElement.style.setProperty('--app-viewport-height', Math.round(height) + 'px');
+    }
+  },
+
   init() {
     if (!this.app || this.initialized) return;
     this.initialized = true;
@@ -1216,6 +1476,8 @@ const TelegramBridge = {
     }
     if (this.supports('7.10')) this.call('setBottomBarColor', '#08060d');
     this.call('expand');
+    this.syncViewport();
+    setTimeout(() => this.syncViewport(), 120);
 
     const user = this.app.initDataUnsafe && this.app.initDataUnsafe.user;
     if (user) {
@@ -1231,6 +1493,7 @@ const TelegramBridge = {
     }
 
     const refreshLayout = () => requestAnimationFrame(() => {
+      this.syncViewport();
       window.dispatchEvent(new Event('resize'));
     });
     if (typeof this.app.onEvent === 'function') this.app.onEvent('viewportChanged', refreshLayout);
@@ -1259,11 +1522,6 @@ const TelegramBridge = {
       try { if (this.app && this.app.BackButton) this.app.BackButton.show(); } catch (_) {}
     }
     if (this.supports('6.2')) this.call('enableClosingConfirmation');
-    // Telegram требует пользовательский жест для входа в полноэкранный режим.
-    if (this.supports('8.0')) {
-      if (!this.app || !this.app.isFullscreen) this.call('requestFullscreen');
-      if (window.matchMedia('(orientation: portrait)').matches) this.call('lockOrientation');
-    }
   },
 
   leaveGame() {
@@ -1272,10 +1530,19 @@ const TelegramBridge = {
       try { if (this.app && this.app.BackButton) this.app.BackButton.hide(); } catch (_) {}
     }
     if (this.supports('6.2')) this.call('disableClosingConfirmation');
-    if (this.supports('8.0')) {
-      this.call('unlockOrientation');
-      if (this.app && this.app.isFullscreen) this.call('exitFullscreen');
+  },
+
+  openExternal(url) {
+    const target = String(url || '');
+    if (!/^https:\/\//i.test(target)) return false;
+    if (this.active && this.app && typeof this.app.openLink === 'function') {
+      this.call('openLink', target);
+      return true;
     }
+    try {
+      window.location.assign(target);
+      return true;
+    } catch (_) { return false; }
   },
 
   impact(style = 'light') {
@@ -1357,8 +1624,8 @@ const CHARACTERS = {
   reeves: {
     id:'reeves', name:'Джек «Молот» Ривз', portrait:ART.portraits+'player.webp', hp:108, guard:58, focusStart:2, focusMax:5,
     reels: [
-      ['jab','jab','jab','hook','hook','block','block','dodge','focus','hook','uppercut','breath'],
-      ['jab','jab','hook','hook','uppercut','block','block','parry','focus','jab','adrenaline','breath'],
+      ['jab','jab','coin','hook','hook','block','block','dodge','focus','hook','uppercut','breath'],
+      ['jab','jab','hook','hook','uppercut','block','coin','parry','focus','jab','adrenaline','breath'],
       ['jab','hook','hook','uppercut','uppercut','block','dodge','grab','focus','lowKick','joker','breath']
     ]
   }
@@ -1368,7 +1635,7 @@ const ENEMY_ROSTER = [
   {
     id:'brawler', name:'Рыжий Валет', role:'Rushdown', portrait:ART.portraits+'brawler.webp',
     trait:'Натиск', traitDesc:'Каждый третий раунд его Strike получает +15% урона.',
-    hp:100, guard:42, focusStart:2, focusMax:4, power:1.08, aiAccuracy:.68, maxNudges:1, holdChance:.20, guardRegen:5, reward:4,
+    hp:92, guard:36, focusStart:2, focusMax:4, power:.98, aiAccuracy:.58, maxNudges:1, holdChance:.18, guardRegen:5, reward:4,
     reels:[
       ['jab','jab','hook','block','jab','lowKick','dodge','jab','focus','hook','breath','coin'],
       ['jab','hook','jab','block','lowKick','jab','dodge','hook','focus','jab','coin','breath'],
@@ -1378,7 +1645,7 @@ const ENEMY_ROSTER = [
   {
     id:'bastion', name:'Бруно «Сейф»', role:'Tank', portrait:ART.portraits+'bastion.webp',
     trait:'Бронеплита', traitDesc:'Пока гвард выше половины, получает на 15% меньше Strike.',
-    hp:104, guard:60, focusStart:3, focusMax:5, power:1.08, aiAccuracy:.72, maxNudges:1, holdChance:.28, guardRegen:7, guardAbsorption:.58, reward:5,
+    hp:104, guard:52, focusStart:3, focusMax:5, power:1.06, aiAccuracy:.70, maxNudges:1, holdChance:.26, guardRegen:7, guardAbsorption:.58, reward:5,
     reels:[
       ['block','block','parry','jab','hook','focus','breath','block','grab','coin','jab','dodge'],
       ['block','block','dodge','jab','hook','focus','breath','block','sweep','coin','jab','parry'],
@@ -1407,8 +1674,8 @@ const ENEMY_ROSTER = [
   },
   {
     id:'phantom', name:'Фантом Блю', role:'Trickster', portrait:ART.portraits+'phantom.webp',
-    trait:'Мираж', traitDesc:'Первый входящий удар каждого раунда слабее на 30%; три монеты заряжают Ва-банк.',
-    hp:136, guard:60, focusStart:4, focusMax:6, power:1.20, aiAccuracy:.91, maxNudges:2, holdChance:.52, guardRegen:6, reward:8,
+    trait:'Мираж', traitDesc:'Первый входящий удар каждого раунда слабее на 20%; три монеты заряжают Ва-банк.',
+    hp:126, guard:60, focusStart:4, focusMax:6, power:1.15, aiAccuracy:.87, maxNudges:2, holdChance:.48, guardRegen:6, reward:8,
     reels:[
       ['jab','hook','joker','block','dodge','focus','coin','skull','coin','joker','lowKick','breath'],
       ['jab','joker','hook','block','parry','focus','coin','skull','adrenaline','joker','grab','breath'],
@@ -1783,12 +2050,14 @@ class Game {
     this.profile = this.loadProfile();
     this.startNewRun();
     this.buildReels();
+    this.buildGuide();
+    this.configureDemoOffer();
     this.bindUI();
     this.render();
   }
 
   loadProfile() {
-    const fallback = { schemaVersion:2, bestStage:1, totalWins:0, totalRuns:0 };
+    const fallback = { schemaVersion:2, bestStage:1, totalWins:0, totalRuns:0, seenGuide:false };
     try {
       const raw = localStorage.getItem(PROFILE_KEY);
       if (!raw) return fallback;
@@ -1797,13 +2066,103 @@ class Game {
         schemaVersion:2,
         bestStage:Math.max(1, Number(saved.bestStage) || 1),
         totalWins:Math.max(0, Number(saved.totalWins) || 0),
-        totalRuns:Math.max(0, Number(saved.totalRuns) || 0)
+        totalRuns:Math.max(0, Number(saved.totalRuns) || 0),
+        seenGuide:Boolean(saved.seenGuide)
       };
     } catch (_) { return fallback; }
   }
 
   saveProfile() {
     try { localStorage.setItem(PROFILE_KEY, JSON.stringify(this.profile)); } catch (_) {}
+  }
+
+  buildGuide() {
+    const root = document.getElementById('guideSymbols');
+    if (!root) return;
+    root.innerHTML = '';
+    Object.keys(SYMBOLS).forEach(function(id) {
+      const symbol = SYMBOLS[id];
+      const card = document.createElement('div');
+      card.className = 'guide-symbol';
+      const image = document.createElement('img');
+      image.src = symbol.asset;
+      image.alt = '';
+      const copy = document.createElement('div');
+      const name = document.createElement('strong');
+      name.textContent = symbol.name;
+      copy.appendChild(name);
+      copy.appendChild(document.createTextNode(symbol.desc));
+      card.appendChild(image);
+      card.appendChild(copy);
+      root.appendChild(card);
+    });
+  }
+
+  openGuide(source) {
+    const overlay = document.getElementById('guideOverlay');
+    if (!overlay) return;
+    this.guideReturnFocus = document.activeElement;
+    overlay.classList.add('show');
+    overlay.setAttribute('aria-hidden', 'false');
+    document.getElementById('guideCloseBtn').focus();
+    Telemetry.track('tutorial_open', { source:String(source || 'unknown') });
+  }
+
+  closeGuide(completed) {
+    const overlay = document.getElementById('guideOverlay');
+    if (!overlay) return;
+    overlay.classList.remove('show');
+    overlay.setAttribute('aria-hidden', 'true');
+    if (!this.profile.seenGuide) {
+      this.profile.seenGuide = true;
+      this.saveProfile();
+    }
+    if (completed) Telemetry.track('tutorial_complete', { stage:this.run.stage });
+    if (this.guideReturnFocus && typeof this.guideReturnFocus.focus === 'function') this.guideReturnFocus.focus();
+  }
+
+  configureDemoOffer() {
+    const card = document.getElementById('demoOfferCard');
+    const offer = CONFIG.demoOffer;
+    if (!card || !CONFIG.offerEnabled || !offer || typeof offer !== 'object') {
+      if (card) card.hidden = true;
+      return;
+    }
+    document.getElementById('demoOfferKicker').textContent = `ДЕМО · РЕКЛАМА · ${String(offer.network || 'ADCOMBO').toUpperCase()} · ${String(offer.geo || '')}`;
+    document.getElementById('demoOfferTitle').textContent = String(offer.title || offer.product || 'Партнёрский оффер');
+    document.getElementById('demoOfferDescription').textContent = String(offer.description || '');
+    document.getElementById('demoOfferDisclosure').textContent = String(offer.disclosure || 'Демонстрационное размещение.');
+    const image = document.getElementById('demoOfferImage');
+    image.src = String(offer.imageUrl || '');
+    image.alt = offer.product ? `Демо-материал ${offer.product}` : 'Демо-материал оффера';
+    image.addEventListener('error', function() {
+      if (image.parentElement) image.parentElement.hidden = true;
+      card.classList.add('image-missing');
+    }, { once:true });
+  }
+
+  renderDemoOffer() {
+    const card = document.getElementById('demoOfferCard');
+    const offer = CONFIG.demoOffer;
+    const visible = Boolean(card && CONFIG.offerEnabled && offer && offer.offerUrl);
+    if (!card) return;
+    card.hidden = !visible;
+    if (!visible || this.offerViewedForBattle) return;
+    this.offerViewedForBattle = true;
+    Telemetry.track('offer_card_view', {
+      network:String(offer.network || 'AdCombo'), offer_id:String(offer.id || ''),
+      geo:String(offer.geo || ''), stage:this.run.stage, result:this.lastResultWin ? 'win' : 'loss'
+    });
+  }
+
+  openDemoOffer() {
+    const offer = CONFIG.demoOffer;
+    if (!CONFIG.offerEnabled || !offer || !offer.offerUrl) return;
+    Telemetry.track('offer_cta_click', {
+      network:String(offer.network || 'AdCombo'), offer_id:String(offer.id || ''),
+      geo:String(offer.geo || ''), stage:this.run.stage, result:this.lastResultWin ? 'win' : 'loss'
+    });
+    TelegramBridge.openExternal(offer.offerUrl);
   }
 
   setSeed(seed) { this.rng = createGameRng(seed); }
@@ -1824,12 +2183,13 @@ class Game {
     const cycle = Math.floor((stage - 1) / ENEMY_ROSTER.length);
     const base = ENEMY_ROSTER[index];
     const enemy = Object.assign({}, base);
+    const scalingCycle = Math.min(3, cycle);
     enemy.stageIndex = index + 1;
     enemy.tier = cycle + 1;
-    enemy.hp = Math.round(base.hp * (1 + cycle * .22));
-    enemy.guard = Math.round(base.guard * (1 + cycle * .15));
-    enemy.power = base.power * (1 + cycle * .08);
-    enemy.aiAccuracy = Math.min(.98, base.aiAccuracy + cycle * .025);
+    enemy.hp = Math.round(base.hp * (1 + scalingCycle * .15));
+    enemy.guard = Math.round(base.guard * (1 + scalingCycle * .10));
+    enemy.power = base.power * (1 + scalingCycle * .05);
+    enemy.aiAccuracy = Math.min(.96, base.aiAccuracy + scalingCycle * .02);
     enemy.reward = base.reward + cycle * 3;
     enemy.reels = base.reels.map(function(strip) { return strip.slice(); });
     if (base.phaseTwoReels) enemy.phaseTwoReels = base.phaseTwoReels.map(function(strip) { return strip.slice(); });
@@ -1910,8 +2270,11 @@ class Game {
     this.campHealBonus = 0;
     this.lastCampHealGain = 0;
     this.rewardSettled = false;
+    this.offerViewedForBattle = false;
     this.pendingLoot = [];
     this.run.lootChosen = false;
+    const offerCard = document.getElementById('demoOfferCard');
+    if (offerCard) offerCard.hidden = true;
     if (this.el && this.el.feed) this.el.feed.innerHTML = '';
   }
 
@@ -2246,7 +2609,7 @@ class Game {
           }
           if (this.phantomVeil) {
             this.phantomVeil = false;
-            this.addEvent('defense', '🌫 Мираж погасил 30% первого удара');
+            this.addEvent('defense', '🌫 Мираж погасил 20% первого удара');
           }
         }
         if (eDmg > 0) {
@@ -2341,7 +2704,7 @@ class Game {
       raw *= 1 + this.gearStats.damageBonus;
       if (sym.id === 'hook' || sym.id === 'uppercut') raw *= 1 + this.gearStats.heavyBonus;
       if (this.enemyChar.id === 'bastion' && target.guard >= target.maxGuard * .52 && sym.family === 'strike') raw *= .85;
-      if (this.enemyChar.id === 'phantom' && this.phantomVeil) raw *= .70;
+      if (this.enemyChar.id === 'phantom' && this.phantomVeil) raw *= .80;
     } else {
       raw *= source.powerMult;
       raw *= STANCES[this.stance].incoming;
@@ -2831,6 +3194,12 @@ class Game {
         restartBtn.textContent = 'НОВЫЙ ЗАБЕГ';
       }
       this.renderLoadout('resultLoadout');
+      this.renderDemoOffer();
+      Telemetry.track('battle_result', {
+        stage:this.run.stage, rounds:this.round,
+        result:win ? 'win' : (draw ? 'draw' : 'loss'),
+        enemy:this.enemyChar.id
+      });
 
       if (win) { Sfx.win(); Fx.confetti(); }
       else Sfx.lose();
@@ -2946,14 +3315,16 @@ class Game {
 
   renderCampActions(message) {
     const rerollBtn = document.getElementById('rerollLootBtn');
+    const salvageBtn = document.getElementById('salvageLootBtn');
     const healBtn = document.getElementById('campHealBtn');
     const hint = document.getElementById('campHint');
-    if (!rerollBtn || !healBtn || !hint) return;
+    if (!rerollBtn || !salvageBtn || !healBtn || !hint) return;
     const rerollCost = 4 + this.rewardRerolls * 3;
     const canUseCamp = this.gameOver && this.lastResultWin;
     const healOffer = this.getCampHealOffer();
     rerollBtn.disabled = !canUseCamp || this.run.lootChosen || this.rewardRerolls >= 2 || this.run.coins < rerollCost;
     rerollBtn.textContent = this.rewardRerolls >= 2 ? '↻ Рероллы исчерпаны' : `↻ Новый лут · ${rerollCost} 🪙`;
+    salvageBtn.disabled = !canUseCamp || this.run.lootChosen;
     healBtn.disabled = !canUseCamp || !this.run.lootChosen || this.campHealUsed || healOffer.gain <= 0 || this.run.coins < 6;
     if (this.campHealUsed) healBtn.textContent = `✚ Следующий бой +${this.lastCampHealGain} HP`;
     else if (!this.run.lootChosen) healBtn.textContent = '✚ Сначала выбери трофей';
@@ -2975,6 +3346,27 @@ class Game {
     this.pendingLoot = this.rollLootChoices(this.run.stage);
     this.renderLootChoices();
     this.renderCampActions(`Новая витрина готова · списано ${cost} 🪙`);
+    this.render();
+    Sfx.tick();
+    TelegramBridge.selection();
+  }
+
+  salvageLoot() {
+    if (!this.gameOver || !this.lastResultWin || this.run.lootChosen) return;
+    this.run.coins += 2;
+    this.player.coins = this.run.coins;
+    this.run.lootChosen = true;
+    document.querySelectorAll('.loot-card').forEach(function(card) {
+      card.disabled = true;
+      card.classList.add('dimmed');
+    });
+    const restartBtn = document.getElementById('restartBtn');
+    restartBtn.disabled = false;
+    restartBtn.textContent = this.run.stage % 6 === 0 ? 'НОВЫЙ КРУГ' : 'СЛЕДУЮЩИЙ БОЙ';
+    this.renderLoadout('resultLoadout');
+    this.renderCampActions('Лут разобран · +2 🪙 · можно купить перевязку');
+    this.addEvent('special', '🪙 Трофеи разобраны на 2 монеты');
+    Telemetry.track('loot_salvaged', { stage:this.run.stage, coins:this.run.coins });
     this.render();
     Sfx.tick();
     TelegramBridge.selection();
@@ -3273,7 +3665,17 @@ class Game {
       this.advanceOrRestart();
     });
     document.getElementById('rerollLootBtn').addEventListener('click', () => this.rerollLoot());
+    document.getElementById('salvageLootBtn').addEventListener('click', () => this.salvageLoot());
     document.getElementById('campHealBtn').addEventListener('click', () => this.buyCampHeal());
+    document.getElementById('demoOfferCta').addEventListener('click', () => this.openDemoOffer());
+
+    document.getElementById('helpBtn').addEventListener('click', () => this.openGuide('battle_help'));
+    document.getElementById('guideIntroBtn').addEventListener('click', () => this.openGuide('intro'));
+    document.getElementById('guideCloseBtn').addEventListener('click', () => this.closeGuide(false));
+    document.getElementById('guideDoneBtn').addEventListener('click', () => this.closeGuide(true));
+    document.getElementById('guideOverlay').addEventListener('click', (event) => {
+      if (event.target === event.currentTarget) this.closeGuide(false);
+    });
 
     const soundBtn = document.getElementById('soundBtn');
     soundBtn.addEventListener('click', () => {
@@ -3286,6 +3688,10 @@ class Game {
 
     // Горячие клавиши
     document.addEventListener('keydown', (e) => {
+      if (document.getElementById('guideOverlay').classList.contains('show')) {
+        if (e.code === 'Escape') { e.preventDefault(); this.closeGuide(false); }
+        return;
+      }
       if (document.getElementById('introOverlay').classList.contains('hidden') === false) {
         if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); document.getElementById('startBtn').click(); }
         return;
@@ -3314,23 +3720,27 @@ class Game {
 
 // Небольшой read-only контракт для smoke-тестов и проверки баланса.
 window.__SPIN_FIGHTER_V2__ = {
-  version:'2.0.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
+  version:'2.1.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
   enemies:ENEMY_ROSTER, loot:LOOT_ITEMS, rarities:RARITIES
 };
 
 // ─── СТАРТ ─────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
+  Telemetry.init();
   TelegramBridge.init();
   Fx.init(document.getElementById('fxCanvas'));
   const game = new Game();
   window.game = game;
 
   document.getElementById('startBtn').addEventListener('click', () => {
+    const shouldOpenGuide = !game.profile.seenGuide;
     if (!game.run.started) {
       game.run.started = true;
       game.profile.totalRuns++;
       game.saveProfile();
     }
+    Telemetry.firstAction('start_run');
+    Telemetry.track('battle_start', { stage:game.run.stage, enemy:game.enemyChar.id });
     Sfx.init(); Sfx.resume(); Sfx.combo();
     TelegramBridge.impact('medium');
     TelegramBridge.enterGame();
@@ -3340,6 +3750,7 @@ document.addEventListener('DOMContentLoaded', () => {
     game.addEvent('special', `♟ ${game.enemyChar.trait}: ${game.enemyChar.traitDesc}`);
     game.addEvent('system', '💡 Стойка + SPIN. Space — крутить');
     game.addEvent('system', '📌 1–3 барабан · ↑↓ нудж · H холд');
+    if (shouldOpenGuide) setTimeout(() => game.openGuide('first_run'), 180);
   });
 
   window.addEventListener('resize', () => {

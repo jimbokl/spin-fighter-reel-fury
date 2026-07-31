@@ -16,9 +16,17 @@ function idsIn(section) {
   return [...section.matchAll(/\bid:'([^']+)'/g)].map(match => match[1]);
 }
 
-assert.match(source, /version:'2\.0\.0'/, 'v2 runtime contract is missing');
+assert.match(source, /version:'2\.1\.0'/, 'v2.1 runtime contract is missing');
 assert.ok(!source.includes('?.'), 'Optional chaining can break older Telegram Android WebViews');
 assert.ok(!source.includes('??'), 'Nullish coalescing can break older Telegram Android WebViews');
+assert.ok(!source.includes("call('requestFullscreen')"), 'The Mini App must stay in Telegram standard view');
+assert.ok(!source.includes("call('lockOrientation')"), 'The Mini App must not lock orientation in standard view');
+assert.match(source, /id="demoOfferCard"/, 'The AdCombo demo placement is missing');
+assert.match(source, /--app-viewport-height/, 'Telegram viewport height synchronization is missing');
+assert.match(source, /tg-content-safe-area-inset-bottom/, 'Telegram bottom content safe-area is missing');
+assert.match(source, /window\.location\.assign\(target\)/, 'Offer CTA needs a popup-blocker fallback');
+assert.match(source, /id="salvageLootBtn"/, 'Loot salvage fallback is missing');
+assert.match(source, /hp:92, guard:36[^\n]+power:\.98, aiAccuracy:\.58/, 'First-fight balance guardrail is missing');
 
 const symbolSection = between('const SYMBOLS = {', 'const FAM_COLOR');
 const symbolIds = [...symbolSection.matchAll(/^\s{2}([A-Za-z][A-Za-z0-9]*):\s*\{/gm)].map(match => match[1]);
