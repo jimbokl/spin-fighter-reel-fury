@@ -35,9 +35,10 @@ function normalizedMode(value) {
   return /^(?:auto|low|balanced|high)$/.test(mode) ? mode : 'auto';
 }
 
-function detectProfile(config, reducedMotion, telegramClass, memory, cores, modeOverride) {
+function detectProfile(config, reducedMotion, telegramClass, memory, cores, modeOverride, adaptiveDowngraded) {
   var configured = normalizedMode(modeOverride || config.performanceMode);
   if (reducedMotion) return { profile: 'low', reason: 'reduced-motion' };
+  if (adaptiveDowngraded) return { profile: 'low', reason: 'adaptive-jank' };
   if (configured !== 'auto') {
     return { profile: configured, reason: modeOverride ? 'runtime-override' : 'runtime-config' };
   }
@@ -161,6 +162,13 @@ export function createPerformanceController(options) {
   var frameState = {};
   var observedFrameInterval = 0;
   var lastNativeFrameTime = -1;
+  var adaptiveObserver = null;
+  var adaptiveObserverType = '';
+  var adaptiveObserverTypes = [];
+  var adaptiveObserving = false;
+  var adaptiveDowngraded = false;
+  var adaptiveReason = '';
+  var adaptiveJankTimes = [];
 
   function documentVisible() {
     return !pageSuspended && document.visibilityState !== 'hidden' && !document.hidden;
@@ -181,6 +189,9 @@ export function createPerformanceController(options) {
       reducedMotion: state.reducedMotion,
       deviceMemory: state.deviceMemory,
       hardwareConcurrency: state.hardwareConcurrency,
+      adaptiveDowngraded: state.adaptiveDowngraded,
+      adaptiveReason: state.adaptiveReason,
+      adaptiveObserverType: state.adaptiveObserverType,
       active: state.active,
       documentVisible: state.documentVisible,
       telegramActive: state.telegramActive
@@ -204,8 +215,142 @@ export function createPerformanceController(options) {
     var root = document.documentElement;
     root.setAttribute('data-performance-class', state.profile);
     root.setAttribute('data-performance-reason', state.reason);
+    root.setAttribute('data-performance-adaptive', state.adaptiveDowngraded ? 'true' : 'false');
+    root.setAttribute('data-performance-adaptive-reason', state.adaptiveReason || 'none');
+    root.setAttribute('data-performance-adaptive-observer', state.adaptiveObserverType || 'none');
     root.setAttribute('data-reduced-motion', state.reducedMotion ? 'true' : 'false');
     root.setAttribute('data-app-active', state.active ? 'true' : 'false');
+  }
+
+  function adaptiveGuardEnabled() {
+    return config.adaptiveJankGuard !== false;
+  }
+
+  function adaptiveModeEligible() {
+    var configured = normalizedMode(modeOverride || config.performanceMode);
+    return configured === 'auto' || configured === 'balanced';
+  }
+
+  function adaptiveJankCountLimit() {
+    return Math.max(1, Math.min(20, Math.floor(finiteNumber(config.adaptiveJankCount, 3))));
+  }
+
+  function adaptiveJankWindow() {
+    return Math.max(1000, Math.min(60000, finiteNumber(config.adaptiveJankWindowMs, 10000)));
+  }
+
+  function includesEntryType(types, name) {
+    var index;
+    if (!types || typeof types.length !== 'number') return false;
+    for (index = 0; index < types.length; index += 1) {
+      if (String(types[index]) === name) return true;
+    }
+    return false;
+  }
+
+  function tryObserveAdaptiveType(type) {
+    try {
+      adaptiveObserver.observe({ type: type, buffered: false });
+      return true;
+    } catch (typeError) {
+      try {
+        adaptiveObserver.observe({ entryTypes: [type] });
+        return true;
+      } catch (entryTypesError) {
+        try { adaptiveObserver.disconnect(); } catch (disconnectError) {}
+        return false;
+      }
+    }
+  }
+
+  function startAdaptiveObserver() {
+    if (!adaptiveObserver || adaptiveObserving || adaptiveDowngraded || !state.active) return;
+    var index;
+    for (index = 0; index < adaptiveObserverTypes.length; index += 1) {
+      if (!tryObserveAdaptiveType(adaptiveObserverTypes[index])) continue;
+      adaptiveObserverType = adaptiveObserverTypes[index];
+      adaptiveObserving = true;
+      return;
+    }
+    adaptiveObserver = null;
+    adaptiveObserverType = '';
+    adaptiveObserverTypes = [];
+  }
+
+  function pauseAdaptiveObserver(forceDisconnect) {
+    adaptiveJankTimes = [];
+    if (!adaptiveObserver || (!adaptiveObserving && forceDisconnect !== true)) return;
+    try {
+      if (isFunction(adaptiveObserver.takeRecords)) adaptiveObserver.takeRecords();
+    } catch (error) {
+      // Draining records is optional.
+    }
+    try {
+      adaptiveObserver.disconnect();
+    } catch (error) {
+      // Observation is an optional hint; lifecycle work must continue.
+    }
+    adaptiveObserving = false;
+  }
+
+  function triggerAdaptiveDowngrade(entryType) {
+    if (adaptiveDowngraded || destroyed) return;
+    adaptiveDowngraded = true;
+    adaptiveReason = entryType || adaptiveObserverType || 'long-frame';
+    pauseAdaptiveObserver();
+    refreshState(true);
+  }
+
+  function handleAdaptiveEntries(list) {
+    if (destroyed || adaptiveDowngraded || !state.active || !adaptiveModeEligible()) return;
+    if (state.profile === 'low') return;
+    var entries = list && isFunction(list.getEntries) ? list.getEntries() : [];
+    var windowMs = adaptiveJankWindow();
+    var countLimit = adaptiveJankCountLimit();
+    var index;
+    for (index = 0; index < entries.length; index += 1) {
+      var entry = entries[index] || {};
+      // Both supported entry types use the Long Tasks boundary. Exactly 50 ms
+      // is not counted; only work strictly over 50 ms contributes to the guard.
+      if (finiteNumber(entry.duration, 0) <= 50) continue;
+      var time = Math.max(0, finiteNumber(entry.startTime, currentTime()));
+      if (adaptiveJankTimes.length && time < adaptiveJankTimes[adaptiveJankTimes.length - 1]) {
+        time = adaptiveJankTimes[adaptiveJankTimes.length - 1];
+      }
+      while (adaptiveJankTimes.length && time - adaptiveJankTimes[0] > windowMs) {
+        adaptiveJankTimes.shift();
+      }
+      adaptiveJankTimes.push(time);
+      if (adaptiveJankTimes.length >= countLimit) {
+        triggerAdaptiveDowngrade(String(entry.entryType || adaptiveObserverType));
+        return;
+      }
+    }
+  }
+
+  function initAdaptiveObserver() {
+    if (!adaptiveGuardEnabled() || adaptiveObserver || destroyed) return;
+    var Observer = window.PerformanceObserver;
+    if (!isFunction(Observer)) return;
+    var supported;
+    try {
+      supported = Observer.supportedEntryTypes;
+    } catch (error) {
+      return;
+    }
+    if (includesEntryType(supported, 'long-animation-frame')) {
+      adaptiveObserverTypes.push('long-animation-frame');
+    }
+    if (includesEntryType(supported, 'longtask')) adaptiveObserverTypes.push('longtask');
+    if (!adaptiveObserverTypes.length) return;
+    try {
+      adaptiveObserver = new Observer(handleAdaptiveEntries);
+      adaptiveObserverType = adaptiveObserverTypes[0];
+    } catch (error) {
+      adaptiveObserver = null;
+      adaptiveObserverType = '';
+      adaptiveObserverTypes = [];
+    }
   }
 
   function effectiveFps(task) {
@@ -425,7 +570,15 @@ export function createPerformanceController(options) {
 
   function refreshState(shouldNotify) {
     var reducedMotion = !!(motionQuery && motionQuery.matches);
-    var detected = detectProfile(config, reducedMotion, telegramClass, memory, cores, modeOverride);
+    var detected = detectProfile(
+      config,
+      reducedMotion,
+      telegramClass,
+      memory,
+      cores,
+      modeOverride,
+      adaptiveDowngraded
+    );
     var visible = documentVisible();
     var previous = JSON.stringify(state);
     var wasActive = state.active;
@@ -437,10 +590,18 @@ export function createPerformanceController(options) {
       reducedMotion: reducedMotion,
       deviceMemory: memory,
       hardwareConcurrency: cores,
+      adaptiveDowngraded: adaptiveDowngraded,
+      adaptiveReason: adaptiveReason,
+      adaptiveObserverType: adaptiveObserverType,
       active: visible && telegramActive,
       documentVisible: visible,
       telegramActive: telegramActive
     };
+    if (initialized) {
+      if (state.active && adaptiveModeEligible() && state.profile !== 'low') startAdaptiveObserver();
+      else pauseAdaptiveObserver();
+      state.adaptiveObserverType = adaptiveObserverType;
+    }
     frameState = snapshot();
     if (Object.freeze) Object.freeze(frameState);
     applyRootState();
@@ -493,6 +654,7 @@ export function createPerformanceController(options) {
       if (isFunction(motionQuery.addEventListener)) motionQuery.addEventListener('change', handleMotionPreference);
       else if (isFunction(motionQuery.addListener)) motionQuery.addListener(handleMotionPreference);
     }
+    initAdaptiveObserver();
     refreshState(false);
     notify();
     return snapshot();
@@ -513,6 +675,9 @@ export function createPerformanceController(options) {
       if (isFunction(motionQuery.removeEventListener)) motionQuery.removeEventListener('change', handleMotionPreference);
       else if (isFunction(motionQuery.removeListener)) motionQuery.removeListener(handleMotionPreference);
     }
+    pauseAdaptiveObserver(true);
+    adaptiveObserver = null;
+    adaptiveObserverTypes = [];
     state = {
       profile: state.profile,
       reason: 'destroyed',
@@ -521,6 +686,9 @@ export function createPerformanceController(options) {
       reducedMotion: state.reducedMotion,
       deviceMemory: state.deviceMemory,
       hardwareConcurrency: state.hardwareConcurrency,
+      adaptiveDowngraded: adaptiveDowngraded,
+      adaptiveReason: adaptiveReason,
+      adaptiveObserverType: adaptiveObserverType,
       active: false,
       documentVisible: state.documentVisible,
       telegramActive: false

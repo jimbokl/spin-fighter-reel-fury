@@ -39,6 +39,8 @@ npm run dev
 npm run verify
 ```
 
+Новые приложения стартуют в стандартном окне Telegram (`expandOnStart:false`). Разворачивание остаётся opt-in, а fullscreen и блокировка ориентации запрещены contract-проверкой.
+
 `npm run verify` проверяет сборку, GitHub Pages paths и resilient boot: независимый ES5 watchdog, feedback через 3 секунды, alert/Retry через 8 секунд, ready/fail signals и наличие `nomodule` legacy entry в production. Также проверяется performance-контракт: lifecycle-паузы, общий frame scheduler, Telegram Android performance class, reduced motion, literal `<img>` в HTML и лимиты production-артефакта. Поведенческий тест эмулирует поток viewport-событий и цепочку `deactivated → zero frames/timers → activated`.
 
 ## Производительность и нагрев
@@ -54,6 +56,7 @@ npm run verify
 - прекращает собственные кадры при Telegram `deactivated`, `document.hidden`, `pagehide` и `freeze`;
 - объединяет polling/periodic work в один lifecycle-aware timer через `createActiveTask()`;
 - управляет Web Audio через `registerAudioContext()`: muted context не возобновляется, lifecycle всегда ставит enabled context на паузу;
+- feature-detects `PerformanceObserver` и защёлкивает перегруженный `auto`/`balanced` controller в low profile;
 - синхронно ставит на паузу video/socket/worker/sensors через `registerActivityResource()`;
 - позволяет включить пользовательский battery saver через `setMode('low')` без перезагрузки;
 - предоставляет `yieldToMain()` с `scheduler.yield()` и fallback для старых WebView.
@@ -92,6 +95,8 @@ audio.destroy();
 
 Переходы сериализованы: если `deactivated` пришёл во время pending `resume()`, итоговым состоянием всё равно будет suspended. При старте muted не создавайте сам `AudioContext` до первого включения звука.
 
+Adaptive guard предпочитает `long-animation-frame`, откатывается на `longtask` и учитывает только active-записи со строго `duration > 50` мс. Default — три записи за 10 секунд. После срабатывания low profile остаётся до `destroy()`; неподдерживаемый WebView продолжает работу без observer. Диагностика доступна в `getState()` (`adaptiveDowngraded`, `adaptiveReason`, `adaptiveObserverType`) и в `data-performance-adaptive*` на `<html>`.
+
 `destroy()` у controller, bridge и отдельного loop — terminal operation. Повторно не запускайте уничтоженный экземпляр; создайте новый. Это не даёт «оживить» объект без lifecycle-listeners и получить скрытую фоновую работу.
 
 Настройки находятся в `public/runtime-config.js`:
@@ -101,12 +106,15 @@ performanceMode: 'auto', // auto | low | balanced | high
 lowPowerFps: 30,
 balancedFps: 60,
 highPerformanceFps: 60,
-minimumActiveTaskIntervalMs: 1000
+minimumActiveTaskIntervalMs: 1000,
+adaptiveJankGuard: true,
+adaptiveJankCount: 3,       // 1..20
+adaptiveJankWindowMs: 10000 // 1000..60000
 ```
 
 Лимиты сборки находятся в `performance-budget.json`. Начальные значения: JavaScript 250 KB, CSS 125 KB, одна картинка 450 KB, все картинки 1.8 MB, favicon 16 KB, Apple touch icon 64 KB, каждая manifest icon 128 KB, font 180 KB, audio 750 KB, video 2.5 MB, WASM 500 KB, весь runtime без source maps 3 MB. Они относятся к локальным файлам `dist`; удалённые CDN-ассеты проверяйте отдельно. Меняйте лимиты осознанно: проверка должна падать при случайном попадании тяжёлого ассета, а не молча пропускать регрессию.
 
-30 FPS для `LOW`, hardware thresholds, запрет `setInterval` в starter и конкретные bundle budgets — политика этого harness, а не численные требования Telegram. Официальные рекомендации дают сигналы адаптации и советуют плавный интерфейс; выбранные здесь консервативные defaults уменьшают нагрев игры и могут быть ужесточены под продукт.
+30 FPS для `LOW`, adaptive count/window, защёлкивание low, hardware thresholds, запрет `setInterval` в starter и конкретные bundle budgets — политика этого harness, а не численные требования Telegram. Официальные рекомендации дают сигналы адаптации и советуют плавный интерфейс; выбранные здесь консервативные defaults уменьшают нагрев игры и могут быть ужесточены под продукт.
 
 Практические правила:
 

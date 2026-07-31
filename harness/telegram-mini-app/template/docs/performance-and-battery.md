@@ -63,6 +63,22 @@ audioResource.destroy();
 
 Если приложение стартует muted, вообще не создавайте `AudioContext` до первого включения звука. Для video, WebSocket/WebRTC, Worker, canvas, а также Telegram Accelerometer, DeviceOrientation и Gyroscope используйте общий `registerActivityResource({pause, resume})`.
 
+### Adaptive heat/jank guard
+
+Controller feature-detects `PerformanceObserver`, предпочитает записи `long-animation-frame` и использует `longtask` как fallback. По умолчанию три записи со строго `duration > 50` мс за 10 секунд переводят `auto` или `balanced` controller в `low`. Записи во время hidden/deactivated/pagehide/freeze не учитываются, а observer на паузе отключается. Если API или оба entry type отсутствуют, guard остаётся inert и не ломает старый WebView.
+
+Downgrade защёлкивается до `destroy()`: последующий `setMode('high')` его не снимает, поэтому для полного reset нужен новый controller. Изначально явно выбранные `low` и `high` не накапливают adaptive samples. Состояние диагностики доступно в `getState()` через `adaptiveDowngraded`, `adaptiveReason`, `adaptiveObserverType` и на `<html>` через `data-performance-adaptive`, `data-performance-adaptive-reason`, `data-performance-adaptive-observer`.
+
+Настройки в `public/runtime-config.js`:
+
+```js
+adaptiveJankGuard: true,
+adaptiveJankCount: 3,       // ограничивается диапазоном 1..20
+adaptiveJankWindowMs: 10000 // ограничивается диапазоном 1000..60000
+```
+
+Граница `> 50` мс намеренно фиксирована; `adaptiveJankCount` и `adaptiveJankWindowMs` позволяют настраивать чувствительность без признания ровно 50 мс нарушением. Это защитная политика harness для снижения нагрева и jank, а не требование или метрика Telegram.
+
 ### Ручной режим экономии
 
 UI приложения может дать пользователю переключатель без перезагрузки:
@@ -85,7 +101,7 @@ window.TelegramMiniAppHarness.performance.setMode('auto'); // снова авт�
 | Бесконечный декор | выключить | только дешёвый compositor | только если idle CPU близок к нулю |
 | Polling | редкий/event-driven | редкий/event-driven | редкий/event-driven |
 
-Числа — консервативная политика harness, а не норматив Telegram. `LOW`, `AVERAGE`, `HIGH` берутся из Android Telegram User-Agent; для других платформ используется безопасный fallback.
+Числа, adaptive count/window и защёлкивание low — консервативная политика harness, а не норматив Telegram. `LOW`, `AVERAGE`, `HIGH` берутся из Android Telegram User-Agent; для других платформ используется безопасный fallback.
 
 ## Обязательные правила реализации
 
@@ -98,6 +114,7 @@ window.TelegramMiniAppHarness.performance.setMode('auto'); // снова авт�
 - Версионируйте статические asset URL и кэшируйте immutable-файлы; не делайте периодические запросы ради «проверки обновлений».
 - На inactive CSS-анимации должны останавливаться селектором `html[data-app-active="false"]`.
 - Не увеличивайте `performance-budget.json`, не разобрав причину превышения. Отдельно ограничены favicon, Apple touch icon, manifest icons, image, font, audio, video и WASM.
+- Перед изменением adaptive count/window воспроизводите один и тот же активный сценарий; background-записи guard намеренно игнорирует.
 
 ## Проверка на реальном телефоне
 
@@ -118,6 +135,7 @@ Telegram описывает remote inspection через `chrome://inspect` на
 - [MDN: requestAnimationFrame](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame)
 - [MDN: visibilitychange](https://developer.mozilla.org/en-US/docs/Web/API/Document/visibilitychange_event)
 - [Chrome: Page Lifecycle API](https://developer.chrome.com/docs/web-platform/page-lifecycle-api)
+- [W3C: Long Animation Frames API](https://w3c.github.io/long-animation-frames/)
 - [WebKit: How Web Content Can Affect Power Usage](https://webkit.org/blog/8970/how-web-content-can-affect-power-usage/)
 - [web.dev: animation performance](https://web.dev/articles/animations-guide)
 - [web.dev: optimize long tasks](https://web.dev/articles/optimize-long-tasks)

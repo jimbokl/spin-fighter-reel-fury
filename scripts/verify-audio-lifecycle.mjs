@@ -63,21 +63,25 @@ sfx.noise(.18, .2, 900);
 sfx.noise(.12, .2, 1200);
 assert.equal(counters.buffers, 1, 'Repeated hits must reuse the noise buffer');
 assert.equal(counters.sources, 2, 'Each hit may create only a lightweight buffer source');
+assert.equal(counters.resumes, 2, 'A later sound may wake an AudioContext that slept after idle');
+assert.equal(counters.suspends, 2, 'The immediate timer harness must exercise idle suspension after every sound burst');
+assert.equal(sfx.ctx.state, 'suspended', 'An idle AudioContext must not stay running');
 
 assert.equal(sfx.toggle(), false, 'Sound toggle must mute');
 assert.equal(engine.sandbox.localStorage.getItem('spin-fighter:sound:v1'), 'off');
-assert.equal(counters.suspends, 1, 'Muting must suspend the AudioContext');
+assert.equal(counters.suspends, 2, 'Muting an already idle AudioContext must not duplicate suspension');
 sfx.resume();
-assert.equal(counters.resumes, 1, 'A muted spin must not wake the AudioContext');
+assert.equal(counters.resumes, 2, 'A muted spin must not wake the AudioContext');
 
 assert.equal(sfx.toggle(), true, 'Sound toggle must unmute');
 assert.equal(engine.sandbox.localStorage.getItem('spin-fighter:sound:v1'), 'on');
-assert.equal(counters.resumes, 2, 'Unmuting may wake the AudioContext once');
+assert.equal(counters.resumes, 3, 'Unmuting may wake the AudioContext once');
+assert.equal(counters.suspends, 3, 'Audible confirmation must return the context to idle sleep');
 assert.ok(counters.oscillators >= 1, 'Unmuting must provide audible confirmation');
 assert.equal(counters.buffers, 1, 'Unmuting must not allocate a second noise buffer');
 
 sfx.toggle();
 sfx.resume();
-assert.equal(counters.resumes, 2, 'Muted audio must remain asleep on later rounds');
+assert.equal(counters.resumes, 3, 'Muted audio must remain asleep on later rounds');
 
-console.log('Audio lifecycle verified: muted contexts sleep and hit noise reuses one buffer.');
+console.log('Audio lifecycle verified: muted and idle contexts sleep; hit noise reuses one buffer.');

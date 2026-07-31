@@ -2,6 +2,8 @@
 
 Telegram Mini App для [@__BOT_USERNAME__](https://t.me/__BOT_USERNAME__).
 
+Шаблон сохраняет стандартное окно Telegram: `expandOnStart:false`. Включайте разворачивание только как осознанную продуктовую настройку; fullscreen API contract запрещает.
+
 - Direct Mini App: https://t.me/__BOT_USERNAME__/__SHORT_NAME__
 - Main Mini App: https://t.me/__BOT_USERNAME__?startapp
 
@@ -37,9 +39,11 @@ window.TelegramMiniAppHarness.performance.getState();
 
 Создавайте visual loops через `createFrameLoop(callback)`, периодическую работу — через `createActiveTask(callback)`, а video/socket/worker/sensors подключайте через `registerActivityResource()`. Для Web Audio используйте `registerAudioContext(context, {enabled:false})`: muted context не будет возобновлён lifecycle-событием, `deactivated` всегда завершится через `suspend()`, а включение звука возобновит context только в active Mini App. Создавайте сам `AudioContext` после user gesture и вызывайте `destroy()` при удалении компонента. Не используйте приватные rAF-циклы и `setInterval`.
 
+Feature-detected adaptive guard предпочитает `long-animation-frame`, откатывается на `longtask` и по умолчанию защёлкивает `auto`/`balanced` controller в `low` после трёх active-записей со строго `duration > 50` мс за 10 секунд. Настройки: `adaptiveJankGuard`, `adaptiveJankCount`, `adaptiveJankWindowMs`; результат виден в `getState()` и `data-performance-adaptive*`. Неподдерживаемый WebView просто работает без observer. Это консервативная политика harness, а не требование Telegram.
+
 `destroy()` terminal: для повторной инициализации создайте новый bridge/controller/loop.
 
-Профиль и FPS можно переопределить в `public/runtime-config.js` или во время работы через `performance.setMode('low' | 'auto')`; профиль `LOW` намеренно остаётся не выше 30 FPS. Лимиты production-сборки находятся в `performance-budget.json`; favicon, Apple touch icon и manifest icons имеют отдельные потолки, потому что браузер может запросить favicon и manifest-иконку уже на cold start. `npm run verify` поведенчески проверяет scheduler, audio lifecycle и Telegram lifecycle, а также размеры literal HTML-картинок и bundle budgets. 30 FPS, capability thresholds и конкретные budgets — консервативная политика starter, не требования Telegram.
+Профиль и FPS можно переопределить в `public/runtime-config.js` или во время работы через `performance.setMode('low' | 'auto')`; профиль `LOW` намеренно остаётся не выше 30 FPS. Adaptive downgrade остаётся low до уничтожения controller. Лимиты production-сборки находятся в `performance-budget.json`; favicon, Apple touch icon и manifest icons имеют отдельные потолки, потому что браузер может запросить favicon и manifest-иконку уже на cold start. `npm run verify` поведенчески проверяет scheduler, audio lifecycle, adaptive guard и Telegram lifecycle, а также размеры literal HTML-картинок и bundle budgets. 30 FPS, capability thresholds и конкретные budgets — консервативная политика starter, не требования Telegram.
 
 Полный практический контракт, рецепты и сценарий замера на телефоне: [docs/performance-and-battery.md](./docs/performance-and-battery.md).
 

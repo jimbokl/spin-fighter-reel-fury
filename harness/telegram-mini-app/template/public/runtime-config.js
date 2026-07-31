@@ -6,7 +6,7 @@
     botUsername: '__BOT_USERNAME__',
     shortName: '__SHORT_NAME__',
     environment: 'development',
-    expandOnStart: true,
+    expandOnStart: false,
     syncTelegramColors: true,
     enableHaptics: true,
     performanceMode: 'auto',
@@ -14,6 +14,9 @@
     balancedFps: 60,
     highPerformanceFps: 60,
     minimumActiveTaskIntervalMs: 1000,
+    adaptiveJankGuard: true,
+    adaptiveJankCount: 3,
+    adaptiveJankWindowMs: 10000,
     attributionStorageKey: '__SHORT_NAME__:startapp-attribution:v1'
   };
 })(window);

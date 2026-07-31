@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "description": "Calibrated full-run guardrails. They cover carry HP, production rest/heal, loot replacement, coins and repeated encounters through stage 12.",
   "calibration": {
-    "engineHash": "9cff1a4d63596410b6495a40331a156b526d5be4c30921af01a69f9c6fa23466",
+    "engineHash": "d431219e51853b47752b819a2431835998e8acb3af9dc8f17754711752d610f5",
     "baseSeed": 5359482,
     "samplesPerScenario": 800,
     "maxStage": 12

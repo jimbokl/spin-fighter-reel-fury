@@ -22,6 +22,7 @@ parse(watchdogSource, { ecmaVersion:5, sourceType:'script', allowReserved:true }
 for (const relativePath of [
   'public/telegram-web-app.js',
   'public/runtime-config.js',
+  'public/product-flow.js',
   'public/result-intelligence.js',
   'public/run-checkpoint.js'
 ]) {

@@ -56,6 +56,40 @@ const fakeWindow = eventTarget({
   console
 });
 
+function installPerformanceObserver(supportedEntryTypes, rejectedEntryTypes = []) {
+  const instances = [];
+  function FakePerformanceObserver(callback) {
+    this.callback = callback;
+    this.observing = false;
+    this.observedType = '';
+    this.observeCalls = 0;
+    this.disconnectCalls = 0;
+    this.takeRecordsCalls = 0;
+    instances.push(this);
+  }
+  FakePerformanceObserver.supportedEntryTypes = supportedEntryTypes.slice();
+  FakePerformanceObserver.prototype.observe = function (options) {
+    const type = options.type || (options.entryTypes && options.entryTypes[0]) || '';
+    if (rejectedEntryTypes.includes(type)) throw new Error(`Unsupported observer type: ${type}`);
+    this.observing = true;
+    this.observedType = type;
+    this.observeCalls += 1;
+  };
+  FakePerformanceObserver.prototype.disconnect = function () {
+    this.observing = false;
+    this.disconnectCalls += 1;
+  };
+  FakePerformanceObserver.prototype.takeRecords = function () {
+    this.takeRecordsCalls += 1;
+    return [];
+  };
+  FakePerformanceObserver.prototype.deliver = function (entries) {
+    this.callback({ getEntries() { return entries.slice(); } }, this);
+  };
+  fakeWindow.PerformanceObserver = FakePerformanceObserver;
+  return instances;
+}
+
 globalThis.window = fakeWindow;
 globalThis.document = fakeDocument;
 Object.defineProperty(globalThis, 'navigator', {
@@ -362,6 +396,98 @@ capabilityController.destroy();
 navigator.deviceMemory = 8;
 navigator.hardwareConcurrency = 8;
 
+const adaptiveObservers = installPerformanceObserver(['long-animation-frame', 'longtask']);
+const adaptiveController = createPerformanceController({
+  performanceMode: 'auto',
+  adaptiveJankGuard: true,
+  adaptiveJankCount: 3,
+  adaptiveJankWindowMs: 1000
+});
+const adaptiveInitialState = adaptiveController.init();
+const adaptiveObserver = adaptiveObservers[0];
+assert.equal(adaptiveInitialState.profile, 'high', 'Auto mode must start from device capability before jank evidence');
+assert.equal(adaptiveInitialState.adaptiveDowngraded, false);
+assert.equal(adaptiveInitialState.adaptiveObserverType, 'long-animation-frame');
+assert.equal(adaptiveObserver.observedType, 'long-animation-frame', 'Long animation frames must be preferred');
+assert.equal(rootAttributes.get('data-performance-adaptive'), 'false');
+assert.equal(rootAttributes.get('data-performance-adaptive-reason'), 'none');
+assert.equal(rootAttributes.get('data-performance-adaptive-observer'), 'long-animation-frame');
+
+adaptiveObserver.deliver([{ entryType: 'long-animation-frame', duration: 50, startTime: 100 }]);
+assert.equal(adaptiveController.getState().profile, 'high', 'Exactly 50 ms must not count as a long frame');
+adaptiveController.setTelegramActive(false);
+adaptiveObserver.deliver([{ entryType: 'long-animation-frame', duration: 200, startTime: 200 }]);
+assert.equal(adaptiveController.getState().adaptiveDowngraded, false, 'Inactive observations must be ignored');
+assert.equal(adaptiveObserver.observing, false, 'The optional observer must pause while inactive');
+adaptiveController.setTelegramActive(true);
+assert.equal(adaptiveObserver.observing, true, 'The observer must restart with the active lifecycle');
+
+adaptiveObserver.deliver([{ entryType: 'long-animation-frame', duration: 51, startTime: 100 }]);
+adaptiveObserver.deliver([{ entryType: 'long-animation-frame', duration: 80, startTime: 1200 }]);
+adaptiveObserver.deliver([{ entryType: 'long-animation-frame', duration: 90, startTime: 1300 }]);
+assert.equal(adaptiveController.getState().profile, 'high', 'Expired jank samples must not satisfy the count window');
+adaptiveObserver.deliver([{ entryType: 'long-animation-frame', duration: 60, startTime: 1400 }]);
+const adaptiveLowState = adaptiveController.getState();
+assert.equal(adaptiveLowState.profile, 'low', 'Three >50 ms frames inside the window must latch low mode');
+assert.equal(adaptiveLowState.reason, 'adaptive-jank');
+assert.equal(adaptiveLowState.adaptiveDowngraded, true);
+assert.equal(adaptiveLowState.adaptiveReason, 'long-animation-frame');
+assert.equal(rootAttributes.get('data-performance-adaptive'), 'true');
+assert.equal(rootAttributes.get('data-performance-adaptive-reason'), 'long-animation-frame');
+adaptiveController.setMode('high');
+assert.equal(adaptiveController.getState().profile, 'low', 'An adaptive downgrade must stay latched for controller lifetime');
+adaptiveController.destroy();
+
+const fallbackObservers = installPerformanceObserver(
+  ['long-animation-frame', 'longtask'],
+  ['long-animation-frame']
+);
+const fallbackAdaptiveController = createPerformanceController({
+  performanceMode: 'balanced',
+  adaptiveJankCount: 1,
+  adaptiveJankWindowMs: 1000
+});
+fallbackAdaptiveController.init();
+const fallbackAdaptiveObserver = fallbackObservers[0];
+assert.equal(
+  fallbackAdaptiveController.getState().adaptiveObserverType,
+  'longtask',
+  'A rejected long-animation-frame observer must fall back to longtask'
+);
+fallbackAdaptiveObserver.deliver([{ entryType: 'longtask', duration: 50, startTime: 2000 }]);
+assert.equal(fallbackAdaptiveController.getState().profile, 'balanced');
+fallbackAdaptiveObserver.deliver([{ entryType: 'longtask', duration: 50.1, startTime: 2100 }]);
+assert.equal(fallbackAdaptiveController.getState().profile, 'low', 'Longtask fallback must use strict >50 ms semantics');
+assert.equal(fallbackAdaptiveController.getState().adaptiveReason, 'longtask');
+fallbackAdaptiveController.destroy();
+
+const explicitHighObservers = installPerformanceObserver(['longtask']);
+const explicitHighController = createPerformanceController({
+  performanceMode: 'high',
+  adaptiveJankCount: 1,
+  adaptiveJankWindowMs: 1000
+});
+explicitHighController.init();
+const explicitHighObserver = explicitHighObservers[0];
+explicitHighObserver.deliver([{ entryType: 'longtask', duration: 500, startTime: 3000 }]);
+assert.equal(explicitHighController.getState().profile, 'high', 'Explicit high mode must not be auto-downgraded');
+assert.equal(explicitHighController.getState().adaptiveDowngraded, false);
+assert.equal(explicitHighObserver.observing, false, 'Explicit high mode must not keep an unused observer active');
+explicitHighController.destroy();
+assert.equal(explicitHighObserver.observing, false, 'Destroy must disconnect the adaptive observer');
+assert.ok(explicitHighObserver.disconnectCalls >= 1);
+
+const disabledAdaptiveObservers = installPerformanceObserver(['long-animation-frame']);
+const disabledAdaptiveController = createPerformanceController({
+  performanceMode: 'balanced',
+  adaptiveJankGuard: false
+});
+const disabledAdaptiveState = disabledAdaptiveController.init();
+assert.equal(disabledAdaptiveObservers.length, 0, 'Disabled guard must not construct a PerformanceObserver');
+assert.equal(disabledAdaptiveState.adaptiveObserverType, '');
+disabledAdaptiveController.destroy();
+delete fakeWindow.PerformanceObserver;
+
 delete fakeWindow.requestAnimationFrame;
 delete fakeWindow.cancelAnimationFrame;
 const fallbackScheduler = createFrameScheduler(() => { calls += 1; });
@@ -391,4 +517,4 @@ fallbackLoopB.stop();
 fallbackController.destroy();
 assert.equal(timers.size, 0);
 
-console.log('Performance contract verified: paced frames, coalesced tasks, muted audio lifecycle and fallback are deterministic.');
+console.log('Performance contract verified: paced frames, adaptive jank guard, muted audio lifecycle and fallbacks are deterministic.');

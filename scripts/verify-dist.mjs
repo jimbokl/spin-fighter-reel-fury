@@ -74,7 +74,7 @@ const totalManifestIconBytes = manifestIconBytes.reduce((total, bytes) => total 
 const appleTouchIconPath = resolve(dist, 'apple-touch-icon.png');
 assert.ok(existsSync(appleTouchIconPath), 'Apple touch icon is missing');
 const appleTouchIconBytes = statSync(appleTouchIconPath).size;
-const supportBytes = ['telegram-web-app.js', 'runtime-config.js', 'result-intelligence.js', 'run-checkpoint.js']
+const supportBytes = ['telegram-web-app.js', 'runtime-config.js', 'product-flow.js', 'result-intelligence.js', 'run-checkpoint.js']
   .reduce((total, name) => total + statSync(resolve(dist, name)).size, 0);
 const modernColdPathBytes = htmlBytes + modernEntryBytes + supportBytes + artBytes + faviconBytes;
 const legacyColdPathBytes = htmlBytes + legacyEntryBytes + supportBytes + artBytes + faviconBytes;

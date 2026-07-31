@@ -179,7 +179,7 @@ export function loadProductionEngine(root = PROJECT_ROOT, options = {}) {
   const sandbox = createSandbox();
   const context = vm.createContext(sandbox, { name:'spin-fighter-balance' });
 
-  for (const relativePath of ['public/result-intelligence.js', 'public/run-checkpoint.js']) {
+  for (const relativePath of ['public/product-flow.js', 'public/result-intelligence.js', 'public/run-checkpoint.js']) {
     const source = readFileSync(resolve(root, relativePath), 'utf8');
     vm.runInContext(source, context, { filename:relativePath });
   }

@@ -177,6 +177,7 @@ function assertRuntimeConfigAndStartApp(root, files, indexHtml) {
   assert.ok(configPath, 'runtime-config.js is missing');
 
   const config = readFileSync(configPath, 'utf8');
+  assert.match(config, /expandOnStart\s*:\s*false/, 'Starter must preserve Telegram standard view by default');
   const globalMatch = /(?:window|global)\.([A-Z][A-Z0-9_]*_CONFIG)\s*=/.exec(config);
   assert.ok(globalMatch, 'runtime-config.js must expose a window.*_CONFIG object');
 
@@ -274,7 +275,20 @@ function assertPerformanceContract(root, corpus, indexHtml, sourceMode) {
     assert.match(moduleSource, /createActiveTask\s*\(/, 'Missing lifecycle-aware periodic task scheduler');
     assert.match(moduleSource, /registerActivityResource\s*\(/, 'Missing media/network resource lifecycle registry');
     assert.match(moduleSource, /registerAudioContext\s*\(/, 'Missing lifecycle-aware muted AudioContext registry');
+    assert.match(moduleSource, /window\.PerformanceObserver/, 'Missing feature-detected adaptive jank observer');
+    assert.match(moduleSource, /long-animation-frame/, 'Adaptive guard must prefer long-animation-frame entries');
+    assert.match(moduleSource, /longtask/, 'Adaptive guard must retain a longtask fallback');
+    assert.match(moduleSource, /entry\.duration[\s\S]{0,80}<=\s*50/, 'Adaptive guard must use strict >50 ms semantics');
+    assert.match(moduleSource, /adaptiveJankCount/, 'Missing configurable adaptive jank count');
+    assert.match(moduleSource, /adaptiveJankWindowMs/, 'Missing configurable adaptive jank window');
+    assert.match(moduleSource, /adaptiveObserver\.disconnect\s*\(/, 'Adaptive observer needs an explicit disconnect path');
     assert.match(moduleSource, /setMode\s*\(/, 'Missing runtime battery-mode override');
+
+    const runtimeConfigPath = resolve(root, 'public', 'runtime-config.js');
+    const runtimeConfig = readFileSync(runtimeConfigPath, 'utf8');
+    assert.match(runtimeConfig, /adaptiveJankGuard\s*:\s*true/, 'Adaptive jank guard must default on');
+    assert.match(runtimeConfig, /adaptiveJankCount\s*:\s*3/, 'Adaptive jank count needs a conservative default');
+    assert.match(runtimeConfig, /adaptiveJankWindowMs\s*:\s*10000/, 'Adaptive jank window needs a bounded default');
 
     const applicationSources = walk(resolve(root, 'src')).filter(path => {
       const local = relative(resolve(root, 'src'), path).split(sep).join('/');
@@ -316,7 +330,12 @@ function assertPerformanceContract(root, corpus, indexHtml, sourceMode) {
   assert.match(corpus, /\.isActive/, 'Missing Telegram WebApp.isActive integration');
   assert.match(corpus, /isVersionAtLeast/, 'Bot API 8.0 lifecycle and safe-area APIs must be feature-gated');
   assert.match(corpus, /data-performance-class/, 'Missing CSS performance profile hook');
+  assert.match(corpus, /data-performance-adaptive/, 'Missing adaptive downgrade root hook');
+  assert.match(corpus, /data-performance-adaptive-reason/, 'Missing adaptive reason root hook');
+  assert.match(corpus, /data-performance-adaptive-observer/, 'Missing adaptive observer root hook');
   assert.match(corpus, /data-app-active/, 'Missing inactive CSS pause hook');
+  assert.match(corpus, /long-animation-frame/, 'Missing long-animation-frame adaptive guard');
+  assert.match(corpus, /longtask/, 'Missing longtask adaptive fallback');
   assert.match(corpus, /registerAudioContext/, 'Missing muted AudioContext lifecycle helper');
   assert.match(corpus, /\.scheduler/, 'Missing progressive browser scheduler detection');
   assert.match(corpus, /\.yield/, 'Missing progressive scheduler.yield support');
