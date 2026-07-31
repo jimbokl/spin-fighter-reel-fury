@@ -86,7 +86,7 @@ function parseArgs(argv) {
 
 function loadoutValue(stats) {
   return stats.maxHp + stats.maxGuard * .45 + stats.guardAbsorption * 100 +
-    stats.damageBonus * 250 + stats.heavyBonus * 80 + stats.guardDamage +
+    stats.damageBonus * 250 + stats.heavyBonus * 178 + stats.guardDamage +
     stats.startFocus * 5 + stats.maxFocus * 6 + stats.startUlt * .12 +
     stats.ultBonus * 120 + stats.rewardCoins * 1.5 + stats.coinUltBonus * .4 +
     stats.healAfterFight * 1.2 - stats.nudgeCost * 8;
@@ -112,6 +112,19 @@ function loadTargets() {
     throw new Error('minimumSamplesPerScenario must be a positive integer');
   }
   requireRate(targets.minFirstCampHealAffordabilityBeforeSpend, 'minFirstCampHealAffordabilityBeforeSpend');
+  const diversity = targets.buildDiversity || {};
+  if (!Number.isFinite(diversity.minEffectiveBuildCount) || diversity.minEffectiveBuildCount < 1) {
+    throw new Error('buildDiversity.minEffectiveBuildCount must be at least one');
+  }
+  requireRate(diversity.maxTopBuildShare, 'buildDiversity.maxTopBuildShare');
+  for (const [item, minimum] of Object.entries(diversity.minItemShare || {})) {
+    requireRate(minimum, `buildDiversity.minItemShare.${item}`);
+  }
+  for (const [stance, band] of Object.entries(targets.autoStanceMix || {})) {
+    requireRate(band.min, `autoStanceMix.${stance}.min`);
+    requireRate(band.max, `autoStanceMix.${stance}.max`);
+    if (band.min > band.max) throw new Error(`Invalid band: autoStanceMix.${stance}`);
+  }
   for (const [policy, band] of Object.entries(targets.serviceLift || {})) requireDeltaBand(band, `serviceLift.${policy}`);
   requireDeltaBand(targets.buildVsHeal, 'buildVsHeal');
   for (const [key, scenario] of Object.entries(targets.scenarios || {})) {
@@ -197,8 +210,34 @@ function createAggregate(maxStage) {
     heals:0, healedHp:0, rerolls:0, salvages:0, lootSelections:0,
     stageAttempts:Array(maxStage + 1).fill(0),
     stageWins:Array(maxStage + 1).fill(0),
-    items:{}, rarities:{}
+    items:{}, rarities:{},
+    boss1Entries:0, boss1Builds:{}, boss1Items:{},
+    stanceRounds:{ aggression:0, technique:0, defense:0 }
   };
+}
+
+function captureBoss1Build(game, aggregate) {
+  aggregate.boss1Entries++;
+  const slots = ['gloves','boots','guard','charm'];
+  const build = [];
+  for (const slot of slots) {
+    const item = game.run.loadout[slot];
+    const id = item ? item.id : 'empty';
+    build.push(`${slot}:${id}`);
+    if (item) aggregate.boss1Items[id] = (aggregate.boss1Items[id] || 0) + 1;
+  }
+  const key = build.join('|');
+  aggregate.boss1Builds[key] = (aggregate.boss1Builds[key] || 0) + 1;
+}
+
+function effectiveCount(counts, total) {
+  if (!total) return 0;
+  let entropy = 0;
+  for (const count of Object.values(counts)) {
+    const probability = count / total;
+    if (probability > 0) entropy -= probability * Math.log(probability);
+  }
+  return Math.exp(entropy);
 }
 
 function runCampaign(engine, options, aggregate) {
@@ -212,8 +251,12 @@ function runCampaign(engine, options, aggregate) {
   while (game.run.stage <= options.maxStage) {
     const stage = game.run.stage;
     aggregate.stageAttempts[stage]++;
+    if (stage === 6) captureBoss1Build(game, aggregate);
     const battle = playHeadlessBattle(game, options.policy, options.maxRounds);
     aggregate.totalRounds += battle.rounds;
+    for (const stance of ['aggression','technique','defense']) {
+      aggregate.stanceRounds[stance] += game.stats.stanceRounds[stance] || 0;
+    }
     if (battle.outcome === 'timeout') aggregate.timeouts++;
     if (battle.outcome !== 'win') break;
     wins++;
@@ -253,6 +296,13 @@ function summarize(policy, camp, aggregate, maxStage) {
     });
   }
   const wins = Math.max(1, aggregate.totalWins);
+  const stanceTotal = Object.values(aggregate.stanceRounds).reduce((total, count) => total + count, 0);
+  const buildCounts = Object.values(aggregate.boss1Builds);
+  const topBuildCount = buildCounts.length ? Math.max(...buildCounts) : 0;
+  const itemShares = {};
+  for (const [id, count] of Object.entries(aggregate.boss1Items)) {
+    itemShares[id] = aggregate.boss1Entries ? count / aggregate.boss1Entries : 0;
+  }
   return {
     policy, camp, samples:aggregate.runs,
     averageWins:aggregate.totalWins / aggregate.runs,
@@ -276,6 +326,19 @@ function summarize(policy, camp, aggregate, maxStage) {
     },
     items:aggregate.items,
     rarities:aggregate.rarities,
+    boss1BuildDiversity:{
+      entries:aggregate.boss1Entries,
+      effectiveBuildCount:effectiveCount(aggregate.boss1Builds, aggregate.boss1Entries),
+      topBuildShare:aggregate.boss1Entries ? topBuildCount / aggregate.boss1Entries : 0,
+      distinctBuilds:buildCounts.length,
+      itemShares:itemShares
+    },
+    stanceMix:{
+      rounds:stanceTotal,
+      aggression:stanceTotal ? aggregate.stanceRounds.aggression / stanceTotal : 0,
+      technique:stanceTotal ? aggregate.stanceRounds.technique / stanceTotal : 0,
+      defense:stanceTotal ? aggregate.stanceRounds.defense / stanceTotal : 0
+    },
     funnel
   };
 }
@@ -327,6 +390,27 @@ function evaluateGuardrails(rows, options, targets) {
     }
   }
   for (const current of rows) {
+    if (current.camp === 'rest') continue;
+    const diversity = current.boss1BuildDiversity;
+    add({ id:`effective-builds:${current.policy}:${current.camp}`, actual:diversity.effectiveBuildCount,
+      min:targets.buildDiversity.minEffectiveBuildCount,
+      pass:diversity.effectiveBuildCount >= targets.buildDiversity.minEffectiveBuildCount });
+    add({ id:`top-build-share:${current.policy}:${current.camp}`, actual:diversity.topBuildShare,
+      max:targets.buildDiversity.maxTopBuildShare,
+      pass:diversity.topBuildShare <= targets.buildDiversity.maxTopBuildShare });
+    for (const [item, minimum] of Object.entries(targets.buildDiversity.minItemShare)) {
+      const actual = diversity.itemShares[item] || 0;
+      add({ id:`boss1-item-share:${item}:${current.policy}:${current.camp}`, actual, min:minimum, pass:actual >= minimum });
+    }
+  }
+  for (const current of rows.filter(item => item.policy === 'auto')) {
+    for (const [stance, band] of Object.entries(targets.autoStanceMix)) {
+      const actual = current.stanceMix[stance];
+      add({ id:`auto-stance:${stance}:${current.camp}`, actual, min:band.min, max:band.max,
+        pass:actual >= band.min && actual <= band.max });
+    }
+  }
+  for (const current of rows) {
     add({ id:`timeouts:${current.policy}:${current.camp}`, actual:current.timeouts || 0, max:0, pass:!(current.timeouts > 0) });
   }
   for (const policy of options.policies) {
@@ -348,7 +432,8 @@ function printSummary(report) {
       `  ${current.policy.padEnd(8)} + ${current.camp.padEnd(5)} ` +
       `boss ${pct(current.firstCycle.reachedBoss.rate)} clear ${pct(current.firstCycle.cleared.rate)} ` +
       `S12 ${pct(current.secondCycle.cleared.rate)} wins ${current.averageWins.toFixed(2)} ` +
-      `heal-ready ${pct(current.firstCampHealAffordabilityBeforeSpend.rate)}`
+      `heal-ready ${pct(current.firstCampHealAffordabilityBeforeSpend.rate)} ` +
+      `builds ${current.boss1BuildDiversity.effectiveBuildCount.toFixed(1)} top ${pct(current.boss1BuildDiversity.topBuildShare)}`
     );
   }
   console.error(`  campaign guardrails: ${report.guardrails.applied ? (report.guardrails.ok ? 'PASS' : 'FAIL') : 'SKIP'} (${report.guardrails.checks.length} checks)`);

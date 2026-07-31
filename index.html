@@ -27,7 +27,7 @@
 <link rel="manifest" href="./site.webmanifest">
 <style>
 /* ═══════════════════════════════════════════════════════════
-   SPIN FIGHTER: REEL FURY — v2.6 «Cool Arena»
+   SPIN FIGHTER: REEL FURY — v2.7 «Readable Builds»
    Тёмное неоновое казино · золото, дым и электричество
    ═══════════════════════════════════════════════════════════ */
 :root {
@@ -299,9 +299,10 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 }
 .fighter-copy { min-width:0; flex:1; }
 .fighter-role {
-  margin-top:1px; font-size:.49rem; line-height:1.1; letter-spacing:.08em;
+  margin-top:1px; font-size:.52rem; line-height:1.15; letter-spacing:.06em;
   color:var(--text-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
+.fighter-panel.player .fighter-role { color:var(--loot-color, var(--text-faint)); }
 .fighter-panel.enemy  .avatar { box-shadow:0 0 14px rgba(255,79,69,.35); border-color:rgba(255,79,69,.4); }
 .fighter-panel.player .avatar { box-shadow:0 0 14px rgba(51,220,234,.35); border-color:rgba(51,220,234,.4); }
 .fighter-name {
@@ -312,7 +313,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 .fighter-panel.player .fighter-name { color:var(--neon-blue); text-shadow:0 0 16px rgba(51,220,234,.45); }
 
 .bar-row { display:flex; align-items:center; gap:7px; margin:3px 0; }
-.bar-label { font-size:.6rem; width:24px; color:var(--text-faint); letter-spacing:.08em; font-weight:700; }
+.bar-label { font-size:.66rem; width:24px; color:var(--text-dim); letter-spacing:.06em; font-weight:800; }
 .bar-track {
   flex:1; height:9px; border-radius:5px; position:relative; overflow:hidden;
   background:rgba(0,0,0,.5);
@@ -728,6 +729,8 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
   color:var(--text-dim); cursor:pointer; font-size:.58rem; font-weight:800;
   letter-spacing:.06em; text-transform:uppercase; white-space:nowrap;
 }
+.auto-spin-toggle.is-active { color:#ffe9a8; }
+.auto-spin-state { min-width:4.5em; text-align:left; }
 .auto-spin-toggle input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
 .auto-spin-box {
   width:20px; height:20px; display:grid; place-items:center; border-radius:6px;
@@ -965,7 +968,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 .demo-offer-kicker { color:#7ee8ef; font-size:.47rem; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
 .demo-offer-title { margin-top:2px; color:#fff3cc; font-size:.69rem; font-weight:900; line-height:1.15; }
 .demo-offer-desc { margin-top:3px; color:var(--text-dim); font-size:.52rem; line-height:1.35; }
-.demo-offer-disclosure { margin-top:3px; color:var(--text-faint); font-size:.45rem; line-height:1.3; }
+.demo-offer-disclosure { margin-top:4px; color:#b8acc8; font-size:.7rem; line-height:1.45; }
 .demo-offer-cta { min-height:40px; white-space:nowrap; padding:8px 12px; color:#071014; border-color:rgba(51,220,234,.55); background:#71e7ee; }
 
 @media (max-width:520px) {
@@ -982,6 +985,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
   background:radial-gradient(ellipse at center, rgba(24,15,36,.9), rgba(4,2,8,.98));
   backdrop-filter:blur(10px); transition:opacity .55s ease, visibility .55s;
 }
+.intro-overlay > * { flex:none; }
 .intro-overlay.hidden { opacity:0; visibility:hidden; pointer-events:none; }
 .intro-logo {
   font-size:2.9rem; font-weight:900; text-transform:uppercase; letter-spacing:.09em; line-height:1;
@@ -1075,11 +1079,13 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 }
 .guide-overlay.show { display:flex; animation:fadeUp .26s var(--ease-out); }
 .guide-sheet {
-  width:100%; max-width:590px; max-height:100%; overflow-y:auto; padding:15px;
+  width:100%; max-width:590px; max-height:100%; overflow:hidden; padding:15px;
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto;
   border-radius:18px; color:var(--text);
   background:linear-gradient(165deg,rgba(27,17,39,.98),rgba(9,6,14,.99));
   border:1px solid rgba(232,193,99,.28); box-shadow:0 24px 80px rgba(0,0,0,.75);
 }
+.guide-scroll { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding-right:2px; -webkit-overflow-scrolling:touch; }
 .guide-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
 .guide-kicker { color:var(--gold); font-size:.5rem; letter-spacing:.16em; text-transform:uppercase; }
 .guide-title { margin-top:2px; font-size:1.25rem; font-weight:900; letter-spacing:.03em; }
@@ -1088,7 +1094,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 .guide-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
 .guide-step {
   padding:9px; border-radius:11px; background:rgba(255,255,255,.035);
-  border:1px solid rgba(255,255,255,.075); font-size:.64rem; line-height:1.38; color:var(--text-dim);
+  border:1px solid rgba(255,255,255,.075); font-size:.68rem; line-height:1.42; color:var(--text-dim);
 }
 .guide-step b { display:block; margin-bottom:3px; color:#fff0be; font-size:.62rem; }
 .guide-number { color:var(--gold); margin-right:4px; }
@@ -1123,8 +1129,12 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 }
 .guide-symbol img { width:30px; height:30px; float:left; margin:0 6px 4px 0; object-fit:cover; border-radius:7px; }
 .guide-symbol strong { display:block; color:var(--text); font-size:.54rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.guide-footer { display:flex; justify-content:center; margin-top:12px; }
-.guide-footer .btn-spin { margin-left:0; }
+.guide-footer {
+  display:flex; justify-content:center; margin:0 -15px -15px; padding:10px 15px 12px;
+  border-top:1px solid rgba(232,193,99,.14);
+  background:linear-gradient(180deg,rgba(9,6,14,.78),rgba(9,6,14,.99) 35%);
+}
+.guide-footer .btn-spin { width:min(100%, 280px); min-height:44px; margin-left:0; }
 
 /* ═══ ПОРТРЕТНЫЙ РЕЖИМ НА ТЕЛЕФОНЕ ══════════════════ */
 .orientation-gate {
@@ -1167,10 +1177,10 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
   .reel-container { gap:5px; }
   .header { padding:6px 8px; gap:6px; }
   .fighter-panel { padding:5px 7px; }
-  .fighter-name { font-size:.62rem; }
+  .fighter-name { font-size:.7rem; letter-spacing:.07em; }
   .fighter-role {
-    position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);
-    clip-path:inset(50%); white-space:nowrap;
+    position:static; width:auto; height:auto; overflow:hidden; clip:auto;
+    clip-path:none; white-space:nowrap; font-size:.6875rem; letter-spacing:.025em;
   }
   .avatar { width:22px; height:22px; font-size:.8rem; }
   .round-num { font-size:1.25rem; }
@@ -1189,6 +1199,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
   .intro-keys { display:none; }
 }
 @media (max-width:520px) {
+  .demo-offer-disclosure { font-size:.75rem; }
   .loot-grid { grid-template-columns:1fr; gap:7px; }
   .loot-card {
     min-height:78px; padding:7px; display:grid; grid-template-columns:42px minmax(0,1fr);
@@ -1264,16 +1275,17 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
   .stance-row .btn-stance { width:auto; padding:0; font-size:0; }
   .stance-row .btn-stance .st-ic { margin:0; font-size:.92rem; }
   .stance-row .btn-icon { width:auto; min-width:0; padding:4px; }
-  .stance-row .btn-ultimate { grid-column:1; min-width:0; padding:4px; font-size:.58rem; }
+  .stance-row .btn-ultimate { grid-column:1; min-width:0; padding:4px; font-size:.6875rem; }
   .stance-row .primary-actions {
     grid-column:2 / -1; display:grid; grid-template-columns:minmax(82px,.9fr) minmax(116px,1.3fr);
     align-items:stretch; gap:4px; min-width:0; margin-left:0;
   }
   .primary-actions .btn-spin, .primary-actions .btn-resolve {
     width:100%; min-width:0; min-height:44px; padding:5px 6px; margin-left:0;
-    font-size:.67rem; letter-spacing:.06em;
+    font-size:.72rem; letter-spacing:.045em;
   }
-  .auto-spin-toggle { min-width:0; min-height:44px; justify-content:center; gap:4px; font-size:.5rem; }
+  .auto-spin-toggle { min-width:0; min-height:44px; justify-content:center; gap:4px; font-size:.62rem; }
+  .auto-spin-state { min-width:0; }
   .auto-spin-box { width:18px; height:18px; flex:none; }
   .reel-control-row {
     display:grid; grid-template-columns:repeat(6,minmax(0,1fr));
@@ -1286,7 +1298,38 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
   .btn[data-action="hold"]::after { content:'⏸'; font-size:.76rem; }
   .reel { width:68px; --cell:23px; }
   .reel-container { gap:4px; }
-  .phase-label { top:4px; font-size:.56rem; padding:3px 9px; letter-spacing:.09em; }
+  .phase-label { top:4px; max-width:calc(100% - 18px); overflow:hidden; text-overflow:ellipsis; font-size:.68rem; padding:4px 9px; letter-spacing:.045em; }
+  .collision-label { font-size:.62rem; letter-spacing:.11em; }
+  .guide-sheet { padding:10px; }
+  .guide-footer { margin:0 -10px -10px; padding:8px 10px 10px; }
+  .campaign-card {
+    display:grid; grid-template-columns:54px minmax(0,1fr); column-gap:10px; row-gap:4px;
+    align-items:start;
+  }
+  .campaign-card img { grid-column:1; grid-row:1 / 3; }
+  .campaign-copy { grid-column:2; grid-row:1; }
+  .campaign-meta { grid-column:2; grid-row:2; }
+
+  /* Ключевая информация остаётся читаемой даже в Telegram 320×568. */
+  .stage-cap, .round-cap, .vs-mark, .status-badge,
+  .tactical-kicker, .auto-spin-toggle, .btn-ultimate,
+  .campaign-kicker, .campaign-meta, .combat-rule, .resume-status,
+  .stat-card .sl, .coach-kicker, .loot-rarity, .loot-compare-head,
+  .loadout-chip, .loadout-chip strong, .guide-kicker,
+  .guide-section-title, .guide-catalog-hint, .demo-offer-kicker {
+    font-size:.6875rem;
+  }
+  .fighter-name, .bar-label, .bar-text, .coin-display,
+  .tactical-score, .tactical-advice,
+  .primary-actions .btn-spin, .primary-actions .btn-resolve,
+  .campaign-trait, .coach-body, .loot-desc, .loot-delta,
+  .camp-hint, .guide-lead, .guide-step, .guide-step b,
+  .guide-rule, .guide-stance, .guide-catalog summary,
+  .guide-symbol, .guide-symbol strong,
+  .demo-offer-desc, .demo-offer-disclosure {
+    font-size:.75rem;
+  }
+  .loot-name, .demo-offer-title { font-size:.8125rem; }
 }
 @supports not (display:grid) {
   @media (max-width:340px) and (max-height:600px) {
@@ -1313,7 +1356,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 </style>
 </head>
 <body>
-<div class="boot-shell" id="bootShell" role="status" aria-live="polite" data-build="2.6.0">
+<div class="boot-shell" id="bootShell" role="status" aria-live="polite" data-build="2.7.0">
   <div class="boot-card">
     <div class="boot-logo">Spin Fighter</div>
     <div class="boot-sub">Reel Fury</div>
@@ -1321,7 +1364,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
     <div class="boot-message" id="bootMessage">Загружаю арену…</div>
     <div class="boot-help" id="bootHelp">Повтори запуск. Если ошибка вернётся — обнови Telegram и Android System WebView.</div>
     <button class="boot-retry" id="bootRetry" type="button">Повторить запуск</button>
-    <div class="boot-build">BUILD <span id="bootBuild">2.6.0</span></div>
+    <div class="boot-build">BUILD <span id="bootBuild">2.7.0</span></div>
   </div>
 </div>
 <script>
@@ -1509,7 +1552,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
         <label class="auto-spin-toggle" data-tip="Автобой: стойка, один выгодный нудж и разрешение">
           <input type="checkbox" id="autoSpinToggle" aria-label="Автоспин с безопасной коррекцией">
           <span class="auto-spin-box" aria-hidden="true">✓</span>
-          <span>Автоспин</span>
+          <span class="auto-spin-state" id="autoSpinState">АВТО</span>
         </label>
         <button class="btn btn-spin" id="spinBtn" aria-label="Запустить барабаны" data-tip="Пробел — запустить барабаны">▶ SPIN</button>
       </div>
@@ -1530,7 +1573,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
   <!-- ═══ ЭФФЕКТЫ ═══ -->
   <canvas id="fxCanvas"></canvas>
   <div id="hitFlash"></div>
-  <div class="event-feed" id="eventFeed" role="log" aria-live="polite" aria-label="События боя"></div>
+  <div class="event-feed" id="eventFeed" role="log" aria-live="polite" aria-relevant="additions" aria-atomic="false" aria-label="События боя"></div>
 
   <!-- ═══ РЕЗУЛЬТАТ ═══ -->
   <div class="result-overlay" id="resultOverlay" role="dialog" aria-modal="true" aria-labelledby="resultTitle" aria-describedby="resultSub" aria-hidden="true">
@@ -1627,6 +1670,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
         </div>
         <button class="btn btn-soft guide-close" id="guideCloseBtn" type="button" aria-label="Закрыть справочник">×</button>
       </div>
+      <div class="guide-scroll">
       <div class="guide-lead">Ты не управляешь случайностью целиком — ты превращаешь выпавшую линию в лучший возможный приём.</div>
       <div class="guide-steps">
         <div class="guide-step"><b><span class="guide-number">1.</span>Стойка + SPIN</b>Агрессия давит, Техника возвращает Фокус, Оборона переживает тяжёлые линии.</div>
@@ -1644,6 +1688,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
         <summary><span>Все 16 символов</span><span class="guide-catalog-hint">открыть каталог</span></summary>
         <div class="guide-symbols" id="guideSymbols"></div>
       </details>
+      </div>
       <div class="guide-footer"><button class="btn btn-spin" id="guideDoneBtn" type="button">Понятно — в бой</button></div>
     </div>
   </div>
@@ -2161,14 +2206,15 @@ const RARITIES = {
 
 const LOOT_ITEMS = [
   { id:'wraps', name:'Бинты натиска', slot:'gloves', asset:ART.loot+'wraps.webp', desc:'Усиливают весь урон', mods:{ damageBonus:.035 } },
-  { id:'knuckles', name:'Кастет домолома', slot:'gloves', asset:ART.loot+'knuckles.webp', desc:'Hook и Uppercut сильнее, больше урона гварду', mods:{ heavyBonus:.07, guardDamage:1.5 } },
+  { id:'knuckles', name:'Кастет домолома', slot:'gloves', asset:ART.loot+'knuckles.webp', desc:'Hook и Uppercut сильнее, больше урона гварду', mods:{ heavyBonus:.045, guardDamage:.75 } },
   { id:'armor', name:'Бронежилет арены', slot:'guard', asset:ART.loot+'armor.webp', desc:'Повышает максимальное HP', mods:{ maxHp:7 } },
-  { id:'shield-module', name:'Кинетическая гарда', slot:'guard', asset:ART.loot+'shield-module.webp', desc:'Больше гварда и поглощения', mods:{ maxGuard:7, guardAbsorption:.018 } },
-  { id:'focus-visor', name:'Визор фокуса', slot:'charm', asset:ART.loot+'focus-visor.webp', desc:'Больше стартового и максимального Фокуса', mods:{ startFocus:.55, maxFocus:.55 } },
+  { id:'shield-module', name:'Кинетическая гарда', slot:'guard', asset:ART.loot+'shield-module.webp', desc:'Больше гварда и поглощения', mods:{ maxGuard:10, guardAbsorption:.03 } },
+  { id:'focus-visor', name:'Визор фокуса', slot:'charm', asset:ART.loot+'focus-visor.webp', desc:'Больше Фокуса и стартового заряда REEL FURY', mods:{ startFocus:.55, maxFocus:.55, startUlt:2.4 } },
   { id:'fury-core', name:'Ядро ярости', slot:'charm', asset:ART.loot+'fury-core.webp', desc:'Стартовый заряд и сила REEL FURY', mods:{ startUlt:5, ultBonus:.05 } },
-  { id:'lucky-chip', name:'Счастливая фишка', slot:'charm', asset:ART.loot+'lucky-chip.webp', desc:'Больше монет и заряда с Coin', mods:{ rewardCoins:.7, coinUltBonus:1.5 } },
+  { id:'lucky-chip', name:'Счастливая фишка', slot:'charm', asset:ART.loot+'lucky-chip.webp', desc:'Больше монет и заряда REEL FURY', mods:{ rewardCoins:.7, coinUltBonus:1.5, startUlt:1.2 } },
   { id:'med-injector', name:'Боевой инъектор', slot:'guard', asset:ART.loot+'med-injector.webp', desc:'Лечит между боями и даёт HP', mods:{ maxHp:3, healAfterFight:5 } },
-  { id:'phase-boots', name:'Фазовые ботинки', slot:'boots', asset:ART.loot+'phase-boots.webp', desc:'Первый нудж раунда стоит дешевле', mods:{ nudgeDiscount:1, startFocus:.3 } }
+  { id:'phase-boots', name:'Фазовые ботинки', slot:'boots', asset:ART.loot+'phase-boots.webp', desc:'Дешёвый первый нудж и немного гварда', mods:{ nudgeDiscount:1, startFocus:.3, maxGuard:1.4 } },
+  { id:'anchor-boots', name:'Якорные поножи', slot:'boots', asset:ART.loot+'anchor-boots.webp', desc:'HP и гвард вместо дешёвого нуджа', mods:{ maxHp:4, maxGuard:6 } }
 ];
 
 const SLOT_NAMES = { gloves:'Перчатки', boots:'Обувь', guard:'Защита', charm:'Талисман' };
@@ -2677,6 +2723,7 @@ class Game {
       lever: document.getElementById('lever'),
       spinBtn: document.getElementById('spinBtn'),
       autoSpinToggle: document.getElementById('autoSpinToggle'),
+      autoSpinState: document.getElementById('autoSpinState'),
       ultimateBtn: document.getElementById('ultimateBtn'),
       feed: document.getElementById('eventFeed'),
       playerPanel: document.getElementById('playerPanel'),
@@ -2701,6 +2748,7 @@ class Game {
     this.advancing = false;
     this.autoSpin = false;
     this.autoSpinTimer = null;
+    this.enteringLoot = null;
     this.profile = this.loadProfile();
     this.guideBuilt = false;
     this.guidePromptedThisSession = false;
@@ -2778,7 +2826,7 @@ class Game {
   saveBattleCheckpoint() {
     if (!this.run || !this.run.started || !RUN_CHECKPOINT) return false;
     const record = RUN_CHECKPOINT.createBattle(
-      this.run, this.player, LOOT_ITEMS, RARITIES, Date.now(), this.battleStartRngState
+      this.run, this.player, LOOT_ITEMS, RARITIES, Date.now(), this.battleStartRngState, this.enteringLoot
     );
     const saved = this.persistCheckpoint(record);
     if (saved) this.updateIntroResumeUI();
@@ -2812,6 +2860,7 @@ class Game {
     this.rng.setState(saved.rngState);
     this.run = saved.run;
     this.setupBattle(null);
+    this.enteringLoot = saved.enteringLoot || null;
     this.player.hp = Math.max(1, Math.min(this.player.maxHp, saved.player.hp));
     this.player.ultimate = Math.max(0, Math.min(this.player.maxUltimate, saved.player.ultimate));
     this.player.coins = this.run.coins;
@@ -3014,7 +3063,7 @@ class Game {
     this.autoSpin = false;
     clearTimeout(this.autoSpinTimer);
     this.autoSpinTimer = null;
-    if (this.el.autoSpinToggle) this.el.autoSpinToggle.checked = false;
+    this.renderAutoSpinState();
     const overlay = document.getElementById('resetRunOverlay');
     document.getElementById('confirmRunKicker').textContent = 'Автосохранение';
     document.getElementById('resetRunTitle').textContent = 'Выйти в меню?';
@@ -3159,6 +3208,7 @@ class Game {
   reset() { this.startNewRun(); }
 
   startNewRun() {
+    this.enteringLoot = null;
     this.run = {
       stage:1, coins:0, victories:0, lootChosen:false, started:false,
       loadout:{ gloves:null, boots:null, guard:null, charm:null }
@@ -3705,17 +3755,21 @@ class Game {
     clearTimeout(this.autoSpinTimer);
     this.autoSpinTimer = null;
     if (this.el.autoSpinToggle) this.el.autoSpinToggle.checked = this.autoSpin;
+    this.renderAutoSpinState();
     Telemetry.track('auto_spin_toggle', { enabled:this.autoSpin, stage:this.run.stage, round:this.round });
     TelegramBridge.selection();
     if (this.autoSpin) this.scheduleAutoAction(320);
   }
 
   applyAutoStance() {
-    const desired = this.player.hp / this.player.maxHp < .35 ? 'defense' : 'technique';
+    const playerRatio = this.player.hp / this.player.maxHp;
+    const enemyRatio = this.enemy.hp / this.enemy.maxHp;
+    const desired = playerRatio < .35 ? 'defense' : (enemyRatio < .30 ? 'aggression' : 'technique');
     if (this.stance === desired) return;
     this.stance = desired;
     this.stanceMult = STANCES[desired].out;
-    this.addEvent('system', desired === 'defense' ? '🤖 Автобой: Оборона' : '🤖 Автобой: Техника');
+    const stanceLabel = desired === 'defense' ? 'Оборона' : (desired === 'aggression' ? 'Агрессия' : 'Техника');
+    this.addEvent('system', `🤖 Автобой: ${stanceLabel}`);
     this.render();
   }
 
@@ -4490,9 +4544,10 @@ class Game {
   }
 
   addEvent(type, text) {
-    this.events.push({ type, text });
+    const event = { type, text };
+    this.events.push(event);
     if (this.events.length > 50) this.events.shift();
-    this.renderEvents();
+    this.renderEvents(event);
   }
 
   // ─── КОНЕЦ БОЯ ────────────────────────────────────
@@ -4502,7 +4557,7 @@ class Game {
     this.autoSpin = false;
     clearTimeout(this.autoSpinTimer);
     this.autoSpinTimer = null;
-    if (this.el.autoSpinToggle) this.el.autoSpinToggle.checked = false;
+    this.renderAutoSpinState();
     this.gameOver = true;
     this.phase = 'result';
     const draw = this.enemy.hp <= 0 && this.player.hp <= 0;
@@ -4674,14 +4729,15 @@ class Game {
     if (item.id === 'knuckles') return `+${pct(item.mods.heavyBonus)} Hook/Uppercut · +${Math.round(item.mods.guardDamage * mult)} урона гварду`;
     if (item.id === 'armor') return `+${Math.round(item.mods.maxHp * mult)} max HP`;
     if (item.id === 'shield-module') return `+${Math.round(item.mods.maxGuard * mult)} max Guard · лучше поглощение`;
-    if (item.id === 'focus-visor') return `+1 max Focus · +${Math.max(1, Math.round(item.mods.startFocus * mult))} стартового Focus`;
+    if (item.id === 'focus-visor') return `+1 max Focus · +${Math.max(1, Math.round(item.mods.startFocus * mult))} стартового Focus · +${Math.round(item.mods.startUlt * mult)} ULT`;
     if (item.id === 'fury-core') return `+${Math.round(item.mods.startUlt * mult)} стартовой ULT · сильнее Fury`;
-    if (item.id === 'lucky-chip') return `+${Math.max(1, Math.round(item.mods.rewardCoins * mult))} 🪙 за победу · +${Math.round(item.mods.coinUltBonus * mult)} ULT с Coin`;
+    if (item.id === 'lucky-chip') return `+${Math.max(1, Math.round(item.mods.rewardCoins * mult))} 🪙 за победу · +${Math.round(item.mods.coinUltBonus * mult)} ULT с Coin · +${Math.round(item.mods.startUlt * mult)} старт ULT`;
     if (item.id === 'med-injector') return `+${Math.round(item.mods.maxHp * mult)} HP · +${Math.round(item.mods.healAfterFight * mult)} лечения между боями`;
     if (item.id === 'phase-boots') {
       const start = Math.round(item.mods.startFocus * mult);
-      return `Первый нудж раунда стоит 1 Focus${start ? ` · +${start} стартового Focus` : ''}`;
+      return `Первый нудж раунда стоит 1 Focus${start ? ` · +${start} стартового Focus` : ''} · +${Math.round(item.mods.maxGuard * mult)} Guard`;
     }
+    if (item.id === 'anchor-boots') return `+${Math.round(item.mods.maxHp * mult)} max HP · +${Math.round(item.mods.maxGuard * mult)} max Guard`;
     return item.desc;
   }
 
@@ -4899,8 +4955,10 @@ class Game {
     this.setResultBackgroundInert(false);
     if (this.lastResultWin && this.run.lootChosen) {
       const carry = { hp:this.player.hp, ultimate:this.player.ultimate, campHealBonus:this.campHealBonus };
+      const enteringLoot = this.lootResolution === 'selected' ? this.selectedLoot : null;
       this.run.stage++;
       this.setupBattle(carry);
+      this.enteringLoot = enteringLoot;
       this.saveBattleCheckpoint();
     } else {
       this.profile.totalRuns++;
@@ -4927,9 +4985,25 @@ class Game {
     this.el.enemyAvatar.src = this.enemyChar.portrait;
     this.el.enemyRole.textContent = `${this.enemyChar.role} · ${this.enemyChar.trait}${this.enemyPhaseTwo ? ' · ФАЗА II' : ''}`;
     this.el.stage.textContent = `БОЙ ${this.run.stage} · ${((this.run.stage - 1) % 6) + 1}/6`;
-    const equippedCount = ['gloves','boots','guard','charm'].filter(slot => !!this.run.loadout[slot]).length;
+    const rarityOrder = ['common','uncommon','rare','epic','legendary'];
+    const equippedItems = ['gloves','boots','guard','charm'].map(slot => this.run.loadout[slot]).filter(Boolean);
+    const equippedCount = equippedItems.length;
+    const featuredLoot = this.enteringLoot || equippedItems.reduce(function(best, item) {
+      if (!best) return item;
+      return rarityOrder.indexOf(item.rarity) >= rarityOrder.indexOf(best.rarity) ? item : best;
+    }, null);
     const playerRole = document.getElementById('playerRole');
-    if (playerRole) playerRole.textContent = `Претендент · трофеев ${equippedCount}/4`;
+    if (playerRole) {
+      const featuredRarity = featuredLoot ? (RARITIES[featuredLoot.rarity] || RARITIES.common) : null;
+      playerRole.textContent = featuredLoot
+        ? `${this.enteringLoot ? '🎁 Надето' : `🎒 ${equippedCount}/4`} · ${featuredLoot.name}`
+        : '🎒 0/4 · без трофеев';
+      playerRole.style.setProperty('--loot-color', featuredRarity ? featuredRarity.color : 'var(--text-faint)');
+      const fullLoadout = equippedItems.map(item => `${(RARITIES[item.rarity] || RARITIES.common).name}: ${item.name}`).join('. ');
+      playerRole.setAttribute('aria-label', featuredLoot
+        ? `Экипировано трофеев: ${equippedCount} из 4. ${fullLoadout}`
+        : 'Трофеи не экипированы');
+    }
 
     // HP-тревога
     document.getElementById('playerHpBar').classList.toggle('low', this.player.hp / this.player.maxHp < 0.3);
@@ -4955,9 +5029,9 @@ class Game {
 
     // Фаза
     const names = {
-      prepare: 'Подготовка — выбери стойку и жми SPIN',
+      prepare: 'Подготовка · стойка + SPIN',
       spin: 'Барабаны крутятся…',
-      correction: 'Коррекция — нудж / холд или «Разрешить»',
+      correction: 'Коррекция · улучши или разреши',
       resolve: 'Столкновение!',
       result: 'Бой окончен'
     };
@@ -4967,7 +5041,7 @@ class Game {
     if (this.enemyChar.id === 'brawler' && this.round % 3 === 0 && this.phase !== 'result') txt += ' · 🔥 НАТИСК';
     if ((this.enemyVaBank || this.enemyVaBankActive) && this.phase !== 'result') txt += ' · 🎲 ВА-БАНК';
     if (this.enemy.ultimate >= this.enemy.maxUltimate && this.phase !== 'result') txt += ' · ♛ HOUSE FURY';
-    this.el.phase.textContent = txt;
+    if (this.el.phase.textContent !== txt) this.el.phase.textContent = txt;
     this.el.phase.classList.toggle('hot', this.phase === 'correction' || this.phase === 'resolve');
 
     // Стойки
@@ -5029,7 +5103,7 @@ class Game {
     this.el.spinBtn.setAttribute('aria-label', resolveMode ? 'Разрешить столкновение' : 'Запустить барабаны');
     this.el.spinBtn.setAttribute('data-tip', resolveMode ? 'Enter — разрешить столкновение' : 'Пробел — запустить барабаны');
     this.el.lever.classList.toggle('disabled', !canSpin);
-    if (this.el.autoSpinToggle) this.el.autoSpinToggle.checked = this.autoSpin;
+    this.renderAutoSpinState();
 
     const ultimateReady = this.player.ultimate >= this.player.maxUltimate;
     this.el.ultimateBtn.disabled = this.gameOver || this.spinning || this.phase === 'resolve' || (!ultimateReady && !this.ultimateActive);
@@ -5082,9 +5156,29 @@ class Game {
       .map(s => `<span class="status-badge">${names[s.id] || s.id}</span>`).join('');
   }
 
-  renderEvents() {
-    this.el.feed.innerHTML = this.events.slice(-9)
-      .map(e => `<div class="event-entry ${e.type}">${e.text}</div>`).join('');
+  renderAutoSpinState() {
+    if (!this.el.autoSpinToggle) return;
+    this.el.autoSpinToggle.checked = this.autoSpin;
+    const label = this.el.autoSpinToggle.closest('.auto-spin-toggle');
+    if (label) label.classList.toggle('is-active', this.autoSpin);
+    if (this.el.autoSpinState) this.el.autoSpinState.textContent = this.autoSpin ? '■ СТОП' : 'АВТО';
+    this.el.autoSpinToggle.setAttribute('aria-label', this.autoSpin
+      ? 'Остановить автоспин'
+      : 'Включить автобой с безопасной коррекцией');
+  }
+
+  renderEvents(event) {
+    if (!this.el.feed) return;
+    if (!event) {
+      this.el.feed.textContent = '';
+      this.events.slice(-9).forEach(entry => this.renderEvents(entry));
+      return;
+    }
+    const line = document.createElement('div');
+    line.className = `event-entry ${event.type}`;
+    line.textContent = event.text;
+    this.el.feed.appendChild(line);
+    while (this.el.feed.childElementCount > 9) this.el.feed.firstElementChild.remove();
   }
 
   enterFromIntro() {
@@ -5162,7 +5256,7 @@ class Game {
     clearTimeout(this.autoSpinTimer);
     this.autoSpinTimer = null;
     Sfx.suspend();
-    if (this.el.autoSpinToggle) this.el.autoSpinToggle.checked = false;
+    this.renderAutoSpinState();
     [...this.pViews, ...this.eViews].forEach(view => {
       MotionFrame.cancel(view.raf);
       view.raf = null;
@@ -5337,7 +5431,7 @@ class Game {
 
 // Небольшой read-only контракт для smoke-тестов и проверки баланса.
 window.__SPIN_FIGHTER_V2__ = {
-  version:'2.6.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
+  version:'2.7.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
   enemies:ENEMY_ROSTER, loot:LOOT_ITEMS, rarities:RARITIES,
   resultIntelligence:RESULT_IQ, runCheckpoint:RUN_CHECKPOINT,
   campaign:{
@@ -5398,7 +5492,7 @@ function bootGame() {
     } catch (_) {}
     if (typeof window.__spinMarkReady === 'function') window.__spinMarkReady();
     Telemetry.track('game_ready', {
-      build:'2.6.0', boot_ms:bootMs,
+      build:'2.7.0', boot_ms:bootMs,
       recovered_boot:Boolean(recoveredBootError), boot_error:recoveredBootError
     });
   } catch (error) {

@@ -459,6 +459,25 @@ export function runParityChecks(engine) {
     assert.equal(correctionCalls, 2);
   });
 
+  check('auto stance announcements match the selected finisher and recovery states', () => {
+    const game = createHeadlessDuel(engine, { seed:0xA170, stage:2 });
+    const announcements = [];
+    game.addEvent = (_type, message) => announcements.push(message);
+
+    game.stance = 'technique';
+    game.player.hp = game.player.maxHp;
+    game.enemy.hp = Math.floor(game.enemy.maxHp * .2);
+    game.applyAutoStance();
+    assert.equal(game.stance, 'aggression');
+    assert.equal(announcements.pop(), '🤖 Автобой: Агрессия');
+
+    game.enemy.hp = game.enemy.maxHp;
+    game.player.hp = Math.floor(game.player.maxHp * .2);
+    game.applyAutoStance();
+    assert.equal(game.stance, 'defense');
+    assert.equal(announcements.pop(), '🤖 Автобой: Оборона');
+  });
+
   check('seeded RNG matches independent Mulberry32 reference', () => {
     const actual = runtime.createGameRng(0xC0FFEE);
     const expected = referenceRng(0xC0FFEE);

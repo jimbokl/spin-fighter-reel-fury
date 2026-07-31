@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "description": "Production balance guardrails for exact-runtime fresh duels. Bands are deliberately wider than the 95% sampling interval so routine seed variance does not block a release.",
   "calibration": {
-    "engineHash": "2819fa4e06a0368268f2c4d70905c63f3eac202b75d46c02b101d28472d1d594",
+    "engineHash": "9cff1a4d63596410b6495a40331a156b526d5be4c30921af01a69f9c6fa23466",
     "baseSeed": 12648430,
     "samplesPerStage": 600,
     "scenario": "fresh-duel-no-carry-no-loot-no-camp"

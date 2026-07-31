@@ -124,13 +124,21 @@
       rngState:uint32(rngState, 0),
       run:normalizeRun(run, catalog, rarities),
       player:normalizePlayer(player),
+      enteringLoot:null,
       camp:null
     };
   }
 
-  function createBattle(run, player, catalog, rarities, now, rngState) {
+  function createBattle(run, player, catalog, rarities, now, rngState, enteringLoot) {
     var checkpoint = baseCheckpoint('battle', run, player, catalog, rarities, now, rngState);
     if (checkpoint.player.hp <= 0) checkpoint.player.hp = 1;
+    var enteringRef = itemRef(enteringLoot, catalog, rarities);
+    if (enteringRef) {
+      var enteringBase = findBase(enteringRef.id, catalog);
+      if (enteringBase && sameRef(checkpoint.run.loadout[enteringBase.slot], enteringRef)) {
+        checkpoint.enteringLoot = enteringRef;
+      }
+    }
     return checkpoint;
   }
 
@@ -247,12 +255,22 @@
         loadout:loadout
       },
       player:{ hp:value.player.hp, ultimate:value.player.ultimate },
+      enteringLoot:null,
       camp:null
     };
     if (value.mode === 'battle') {
       if (value.camp !== null) return null;
+      if (value.enteringLoot !== undefined && value.enteringLoot !== null) {
+        var enteringLoot = strictRef(value.enteringLoot, catalog, rarities);
+        if (!enteringLoot) return null;
+        var enteringBase = findBase(enteringLoot.id, catalog);
+        if (!enteringBase || !sameRef(loadout[enteringBase.slot], enteringLoot)) return null;
+        checkpoint.enteringLoot = enteringLoot;
+      }
       return checkpoint;
     }
+
+    if (value.enteringLoot !== undefined && value.enteringLoot !== null) return null;
 
     var camp = value.camp;
     if (!plainObject(camp) || !Array.isArray(camp.pendingLoot) || camp.pendingLoot.length !== 3) return null;
@@ -381,6 +399,7 @@
       rngState:normalized.rngState,
       run:run,
       player:{ hp:normalized.player.hp, ultimate:normalized.player.ultimate },
+      enteringLoot:hydrateItem(normalized.enteringLoot, catalog, rarities),
       camp:null
     };
     if (normalized.camp) {

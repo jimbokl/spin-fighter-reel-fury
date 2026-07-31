@@ -45,20 +45,36 @@ function run(overrides = {}) {
   const sourceRun = run();
   const sourcePlayer = { hp:71, ultimate:43 };
   const before = structuredClone({ sourceRun, sourcePlayer, catalog, rarities });
-  const created = checkpoint.createBattle(sourceRun, sourcePlayer, catalog, rarities, NOW, 4_123_456_789);
+  const enteringLoot = item('wraps', 'rare');
+  const created = checkpoint.createBattle(sourceRun, sourcePlayer, catalog, rarities, NOW, 4_123_456_789, enteringLoot);
   const parsed = checkpoint.parse(checkpoint.serialize(created), catalog, rarities, NOW + 1000);
   const hydrated = checkpoint.hydrate(parsed, catalog, rarities);
 
   assert.equal(parsed.mode, 'battle');
   assert.equal(parsed.rngState, 4_123_456_789);
   assert.deepEqual(parsed.run.loadout.gloves, { id:'wraps', rarity:'rare' });
+  assert.deepEqual(parsed.enteringLoot, { id:'wraps', rarity:'rare' });
   assert.equal(hydrated.run.started, true);
   assert.equal(hydrated.run.lootChosen, false);
   assert.equal(hydrated.run.loadout.gloves.name, 'Бинты натиска');
+  assert.equal(hydrated.enteringLoot.name, 'Бинты натиска');
+  assert.notEqual(hydrated.enteringLoot, hydrated.run.loadout.gloves);
   assert.notEqual(hydrated.run.loadout.gloves, sourceRun.loadout.gloves);
   hydrated.run.loadout.gloves.mods.damageBonus = 99;
   assert.equal(catalog[0].mods.damageBonus, .035, 'hydrated item modifiers must not share catalog references');
   assert.deepEqual({ sourceRun, sourcePlayer, catalog, rarities }, before, 'checkpoint operations must not mutate inputs');
+}
+
+{
+  const created = checkpoint.createBattle(run(), { hp:71, ultimate:43 }, catalog, rarities, NOW, 22);
+  const legacy = structuredClone(created);
+  delete legacy.enteringLoot;
+  const hydratedLegacy = checkpoint.hydrate(legacy, catalog, rarities);
+  assert.equal(hydratedLegacy.enteringLoot, null, 'older v1 battle checkpoints remain valid');
+
+  const mismatched = structuredClone(created);
+  mismatched.enteringLoot = { id:'phase-boots', rarity:'rare' };
+  assert.equal(checkpoint.parse(JSON.stringify(mismatched), catalog, rarities, NOW), null, 'entering loot must be equipped');
 }
 
 {

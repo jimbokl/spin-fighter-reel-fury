@@ -2,13 +2,31 @@
   "schemaVersion": 1,
   "description": "Calibrated full-run guardrails. They cover carry HP, production rest/heal, loot replacement, coins and repeated encounters through stage 12.",
   "calibration": {
-    "engineHash": "2819fa4e06a0368268f2c4d70905c63f3eac202b75d46c02b101d28472d1d594",
+    "engineHash": "9cff1a4d63596410b6495a40331a156b526d5be4c30921af01a69f9c6fa23466",
     "baseSeed": 5359482,
     "samplesPerScenario": 800,
     "maxStage": 12
   },
   "minimumSamplesPerScenario": 800,
   "minFirstCampHealAffordabilityBeforeSpend": 0.95,
+  "buildDiversity": {
+    "minEffectiveBuildCount": 16,
+    "maxTopBuildShare": 0.15,
+    "minItemShare": {
+      "wraps": 0.35,
+      "knuckles": 0.35,
+      "phase-boots": 0.25,
+      "anchor-boots": 0.25,
+      "armor": 0.12,
+      "shield-module": 0.12,
+      "med-injector": 0.12
+    }
+  },
+  "autoStanceMix": {
+    "aggression": { "min": 0.05, "max": 0.12 },
+    "technique": { "min": 0.65, "max": 0.80 },
+    "defense": { "min": 0.15, "max": 0.25 }
+  },
   "serviceLift": {
     "auto": { "minClearRateDelta": 0.025, "maxClearRateDelta": 0.085 },
     "forecast": { "minClearRateDelta": 0.13, "maxClearRateDelta": 0.26 }

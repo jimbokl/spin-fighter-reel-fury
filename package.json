@@ -1,6 +1,6 @@
 {
   "name": "spin-fighter-telegram-mini-app",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "private": true,
   "type": "module",
   "homepage": "https://jimbokl.github.io/spin-fighter-reel-fury/",
@@ -19,7 +19,8 @@
     "verify:audio": "node scripts/verify-audio-lifecycle.mjs",
     "verify:legacy": "node scripts/verify-legacy-boot.mjs",
     "verify:balance": "node scripts/verify-balance-parity.mjs && node scripts/balance-sim.mjs --mode smoke --summary-only",
-    "verify:campaign": "node scripts/campaign-sim.mjs --mode smoke --summary-only",
+    "verify:diversity": "node scripts/verify-loot-diversity.mjs",
+    "verify:campaign": "npm run verify:diversity && node scripts/campaign-sim.mjs --mode smoke --summary-only",
     "verify:dist": "node scripts/verify-dist.mjs",
     "verify:app": "npm run verify:source && npm run verify:result && npm run verify:checkpoint && npm run verify:checkpoint-store && npm run verify:audio && npm run build && npm run verify:legacy && npm run verify:dist",
     "verify:harness": "node harness/telegram-mini-app/test-harness.mjs",

@@ -44,7 +44,7 @@ function countWebp(dir) {
 }
 
 const webpCount = countWebp(resolve(dist, 'art'));
-assert.equal(webpCount, 32, 'Built artifact must contain all 32 generated WebP assets');
+assert.equal(webpCount, 33, 'Built artifact must contain all 33 generated WebP assets');
 
 function filesBelow(directory) {
   return readdirSync(directory, { withFileTypes:true }).flatMap(entry => {
