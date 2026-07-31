@@ -155,15 +155,34 @@ function countOccurrences(text, token) {
   return text.split(token).length - 1;
 }
 
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function javascriptStringContent(value) {
+  return JSON.stringify(String(value)).slice(1, -1)
+    .replaceAll('\u2028', '\\u2028')
+    .replaceAll('\u2029', '\\u2029');
+}
+
 async function replaceTemplateTokens(directory, values) {
   const telegramUrl = `https://t.me/${values.bot}/${values.shortName}`;
   const groups = {
-    APP_NAME: ['__APP_NAME__', '{{APP_NAME}}'],
     BOT_USERNAME: ['__BOT_USERNAME__', '{{BOT_USERNAME}}'],
     SHORT_NAME: ['__SHORT_NAME__', '{{SHORT_NAME}}'],
   };
+  const escapedName = escapeHtml(values.name);
+  const serializedName = javascriptStringContent(values.name);
   const replacements = [
-    ...groups.APP_NAME.map((token) => [token, values.name, 'APP_NAME']),
+    ['__APP_NAME_JS__', serializedName, 'APP_NAME'],
+    ['{{APP_NAME_JS}}', serializedName, 'APP_NAME'],
+    ['__APP_NAME__', escapedName, 'APP_NAME'],
+    ['{{APP_NAME}}', escapedName, 'APP_NAME'],
     ...groups.BOT_USERNAME.map((token) => [token, values.bot, 'BOT_USERNAME']),
     ...groups.SHORT_NAME.map((token) => [token, values.shortName, 'SHORT_NAME']),
     ['__BOT_HANDLE__', `@${values.bot}`, null],
@@ -172,7 +191,7 @@ async function replaceTemplateTokens(directory, values) {
     ['{{TELEGRAM_APP_URL}}', telegramUrl, null],
   ];
   const counts = { APP_NAME: 0, BOT_USERNAME: 0, SHORT_NAME: 0 };
-  const tokenPattern = /__(?:APP_NAME|BOT_USERNAME|SHORT_NAME|BOT_HANDLE|TELEGRAM_APP_URL)__|\{\{(?:APP_NAME|BOT_USERNAME|SHORT_NAME|BOT_HANDLE|TELEGRAM_APP_URL)\}\}/;
+  const tokenPattern = /__(?:APP_NAME(?:_JS)?|BOT_USERNAME|SHORT_NAME|BOT_HANDLE|TELEGRAM_APP_URL)__|\{\{(?:APP_NAME(?:_JS)?|BOT_USERNAME|SHORT_NAME|BOT_HANDLE|TELEGRAM_APP_URL)\}\}/;
 
   for (const path of await listFiles(directory)) {
     const data = await readFile(path);
@@ -251,12 +270,11 @@ async function createProject(options) {
   console.log(`✓ Direct link: ${telegramUrl}\n`);
   console.log('Следующие шаги:');
   console.log(`  1. cd ${shellQuote(relativeTarget)}`);
-  console.log('  2. npm install');
-  console.log('  3. cp .env.example .env');
-  console.log('  4. npm run dev');
-  console.log('  5. Перед публикацией: npm run verify');
-  console.log('  6. Отправьте репозиторий в GitHub и включите Pages через GitHub Actions.');
-  console.log(`  7. В BotFather укажите HTTPS URL Pages для @${options.bot} и short name ${options.shortName}.`);
+  console.log('  2. npm ci');
+  console.log('  3. npm run dev');
+  console.log('  4. Перед публикацией: npm run verify');
+  console.log('  5. Отправьте репозиторий в GitHub и включите Pages через GitHub Actions.');
+  console.log(`  6. В BotFather укажите HTTPS URL Pages для @${options.bot} и short name ${options.shortName}.`);
   console.log('\nВажно: BOT_TOKEN нельзя помещать во frontend или в VITE_* переменные.');
   console.log('Проверяйте Telegram.WebApp.initData только на backend — подробности есть в README.md.\n');
 

@@ -31,12 +31,15 @@ const frames = new Map();
 const timers = new Map();
 const storage = new Map();
 const nativeEvents = new Map();
+const nativeCallOrder = [];
 const counters = {
   attributes: 0,
   css: 0,
   localStorageGet: 0,
   localStorageSet: 0,
   ready: 0,
+  backShow: 0,
+  backHide: 0,
   versionChecks: 0
 };
 
@@ -109,7 +112,10 @@ const webApp = {
     counters.versionChecks += 1;
     return version === '8.0';
   },
-  ready() { counters.ready += 1; },
+  ready() {
+    counters.ready += 1;
+    nativeCallOrder.push('ready');
+  },
   onEvent(name, handler) {
     const queue = nativeEvents.get(name) || [];
     queue.push(handler);
@@ -118,13 +124,19 @@ const webApp = {
   offEvent(name, handler) {
     nativeEvents.set(name, (nativeEvents.get(name) || []).filter(candidate => candidate !== handler));
   },
-  setBackgroundColor() {},
-  setHeaderColor() {},
+  setBackgroundColor() { nativeCallOrder.push('background'); },
+  setHeaderColor() { nativeCallOrder.push('header'); },
   BackButton: {
     onClick() {},
     offClick() {},
-    show() {},
-    hide() {}
+    show() {
+      counters.backShow += 1;
+      nativeCallOrder.push('back-show');
+    },
+    hide() {
+      counters.backHide += 1;
+      nativeCallOrder.push('back-hide');
+    }
   }
 };
 fakeWindow.Telegram = { WebApp: webApp };
@@ -182,6 +194,8 @@ bridge.subscribe(state => {
 });
 await bridge.init();
 assert.equal(counters.ready, 1, 'Telegram ready() must run once during early bridge connect');
+assert.equal(nativeCallOrder[0], 'ready', 'Telegram ready() must precede native visual synchronization');
+assert.equal(counters.backHide, 1, 'Initial bridge connect must synchronize the hidden BackButton state');
 assert.equal(counters.versionChecks, 1, 'Bot API 8.0 features must be version-gated');
 assert.equal(latestState.connected, true);
 assert.equal(latestState.viewportStableHeight, 800);
@@ -281,6 +295,8 @@ settleSdk();
 await failOpenInit;
 assert.equal(failOpenResolved, true, 'SDK error/timeout signal must release bridge initialization');
 assert.equal(failOpenBridge.getState().connected, false, 'SDK failure must fail open to standalone mode');
+failOpenBridge.showBackButton();
+const backShowsBeforeLateLoad = counters.backShow;
 webApp.version = '9.1';
 webApp.isVersionAtLeast = function (version) { return version === '8.0'; };
 fakeWindow.Telegram = { WebApp: webApp };
@@ -288,8 +304,12 @@ const readyBeforeLateLoad = counters.ready;
 fakeWindow.dispatch('telegram-mini-app:sdk-loaded');
 assert.equal(failOpenBridge.getState().connected, true, 'Late SDK load must reconnect a fail-open bridge');
 assert.equal(counters.ready, readyBeforeLateLoad + 1, 'Late SDK load must call ready exactly once');
+assert.equal(counters.backShow, backShowsBeforeLateLoad + 1, 'Late SDK load must replay requested BackButton state');
 fakeWindow.dispatch('telegram-mini-app:sdk-loaded');
 assert.equal(counters.ready, readyBeforeLateLoad + 1, 'Duplicate SDK load signal must not call ready twice');
+const backHidesBeforeDestroy = counters.backHide;
 failOpenBridge.destroy();
+assert.equal(counters.backHide, backHidesBeforeDestroy + 1, 'Destroy must hide a visible native BackButton');
+assert.equal(failOpenBridge.isBackButtonVisible(), false, 'Destroy must reset BackButton state');
 
 console.log('Telegram bridge contract verified: early ready, event coalescing, stable viewport and inactive zero-work.');

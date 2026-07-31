@@ -2,7 +2,7 @@
   'use strict';
 
   global.TELEGRAM_MINI_APP_CONFIG = {
-    appName: '__APP_NAME__',
+    appName: "__APP_NAME_JS__",
     botUsername: '__BOT_USERNAME__',
     shortName: '__SHORT_NAME__',
     environment: 'development',

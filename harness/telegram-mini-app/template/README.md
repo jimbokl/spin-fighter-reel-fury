@@ -2,16 +2,17 @@
 
 Telegram Mini App для [@__BOT_USERNAME__](https://t.me/__BOT_USERNAME__).
 
-Шаблон сохраняет стандартное окно Telegram: `expandOnStart:false`. Включайте разворачивание только как осознанную продуктовую настройку; fullscreen API contract запрещает.
+Шаблон и его contract фиксируют стандартное окно Telegram: `expandOnStart:false`. Для осознанного opt-in измените runtime config и собственный contract вместе; fullscreen API starter запрещает.
 
 - Direct Mini App: https://t.me/__BOT_USERNAME__/__SHORT_NAME__
 - Main Mini App: https://t.me/__BOT_USERNAME__?startapp
 
 ## Локальный запуск
 
+Нужны Node.js 20.19+ в ветке 20 или Node.js 22.12+ и npm.
+
 ```bash
-npm install
-cp .env.example .env
+npm ci
 npm run dev
 ```
 
@@ -43,7 +44,7 @@ Feature-detected adaptive guard предпочитает `long-animation-frame`,
 
 `destroy()` terminal: для повторной инициализации создайте новый bridge/controller/loop.
 
-Профиль и FPS можно переопределить в `public/runtime-config.js` или во время работы через `performance.setMode('low' | 'auto')`; профиль `LOW` намеренно остаётся не выше 30 FPS. Adaptive downgrade остаётся low до уничтожения controller. Лимиты production-сборки находятся в `performance-budget.json`; modern и legacy initial request paths считаются отдельно, а favicon, Apple touch icon, manifest icons, initial CSS и eager images имеют собственные потолки. `npm run verify` поведенчески проверяет scheduler, offscreen resource guard, audio lifecycle, adaptive guard и Telegram lifecycle, а также literal HTML media policy и bundle budgets. 30 FPS, capability thresholds и конкретные budgets — консервативная политика starter, не требования Telegram.
+Профиль и FPS можно переопределить в `public/runtime-config.js` или во время работы через `window.TelegramMiniAppHarness.performance.setMode('low')`; вернуть автоопределение можно через `window.TelegramMiniAppHarness.performance.setMode('auto')`. Профиль `LOW` намеренно остаётся не выше 30 FPS. Adaptive downgrade остаётся low до уничтожения controller. Лимиты production-сборки находятся в `performance-budget.json`; modern и legacy initial request paths считаются отдельно, а favicon, Apple touch icon, manifest icons, initial CSS и eager images имеют собственные потолки. `npm run verify` поведенчески проверяет scheduler, offscreen resource guard, audio lifecycle, adaptive guard и Telegram lifecycle, а также literal HTML media policy и bundle budgets. 30 FPS, capability thresholds и конкретные budgets — консервативная политика starter, не требования Telegram.
 
 Полный практический контракт, рецепты и сценарий замера на телефоне: [docs/performance-and-battery.md](./docs/performance-and-battery.md).
 

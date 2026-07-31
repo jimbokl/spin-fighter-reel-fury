@@ -4,7 +4,7 @@
 
 ## Создание проекта
 
-Нужны Node.js 20+ и npm. Из корня репозитория выполните:
+Нужны Node.js 20.19+ в ветке 20 или Node.js 22.12+ и npm. Из корня репозитория выполните:
 
 ```bash
 node harness/telegram-mini-app/create.mjs ./my-mini-app \
@@ -16,10 +16,11 @@ node harness/telegram-mini-app/create.mjs ./my-mini-app \
 Генератор:
 
 - рекурсивно копирует `template/`;
-- заменяет `__APP_NAME__`, `__BOT_USERNAME__`, `__SHORT_NAME__` и эквиваленты вида `{{APP_NAME}}`;
+- контекстно и безопасно заменяет название в HTML/JavaScript, а также `__BOT_USERNAME__`, `__SHORT_NAME__` и эквиваленты вида `{{APP_NAME}}`;
 - принимает username бота с `@` или без него, но не записывает Bot Token;
 - отказывается работать с файлом, ссылкой или непустой папкой назначения;
 - собирает проект во временной папке и переносит его в назначение только после успешной проверки токенов;
+- копирует lock-файл зависимостей и безопасный `.gitignore`, чтобы новый проект сразу собирался через `npm ci`;
 - добавляет независимый ES5 boot shell и Vite legacy-сборку для старых Chromium WebView;
 - использует только встроенные модули Node.js.
 
@@ -33,13 +34,12 @@ node harness/telegram-mini-app/create.mjs --help
 
 ```bash
 cd my-mini-app
-npm install
-cp .env.example .env
+npm ci
 npm run dev
 npm run verify
 ```
 
-Новые приложения стартуют в стандартном окне Telegram (`expandOnStart:false`). Разворачивание остаётся opt-in, а fullscreen и блокировка ориентации запрещены contract-проверкой.
+Новые приложения стартуют в стандартном окне Telegram (`expandOnStart:false`), и contract фиксирует этот безопасный default. Чтобы осознанно включить разворачивание, измените runtime config и собственный contract вместе; fullscreen и блокировка ориентации в starter запрещены.
 
 `npm run verify` проверяет сборку, GitHub Pages paths и resilient boot: независимый ES5 watchdog, feedback через 3 секунды, alert/Retry через 8 секунд, ready/fail signals и наличие `nomodule` legacy entry в production. Также проверяется performance-контракт: lifecycle-паузы, общий frame scheduler, Telegram Android performance class, reduced motion, literal `<img>` в HTML и лимиты production-артефакта. Поведенческий тест эмулирует поток viewport-событий и цепочку `deactivated → zero frames/timers → activated`.
 
@@ -134,9 +134,9 @@ adaptiveJankCount: 3,       // 1..20
 adaptiveJankWindowMs: 10000 // 1000..60000
 ```
 
-Лимиты сборки находятся в `performance-budget.json`. Начальные значения: JavaScript 250 KB, CSS 125 KB, одна картинка 450 KB, все картинки 1.8 MB, favicon 16 KB, Apple touch icon 64 KB, каждая manifest icon 128 KB, font 180 KB, audio 750 KB, video 2.5 MB, WASM 500 KB, весь runtime без source maps 3 MB. Отдельно считаются взаимоисключающие cold-start пути: modern до 350 KB и legacy до 500 KB, initial CSS до 125 KB и eager-картинки до 600 KB. Они относятся к локальным файлам `dist`; удалённые CDN-ассеты проверяйте отдельно. Меняйте лимиты осознанно: проверка должна падать при случайном попадании тяжёлого ассета, а не молча пропускать регрессию.
+Лимиты сборки находятся в `performance-budget.json`. Начальные значения: HTML суммарно 100 KB, JavaScript суммарно 250 KB, CSS суммарно 125 KB, одна картинка 450 KB, все картинки 1.8 MB, favicon 16 KB, Apple touch icon 64 KB, каждая manifest icon 128 KB, каждый font 180 KB, каждый audio 750 KB, каждый video 2.5 MB, каждый WASM 500 KB, весь runtime без source maps 3 MB. Отдельно считаются взаимоисключающие cold-start пути: modern до 350 KB и legacy до 500 KB, initial CSS до 125 KB и eager-картинки до 600 KB. Они относятся к локальным файлам `dist`; удалённые CDN-ассеты проверяйте отдельно. Меняйте лимиты осознанно: проверка должна падать при случайном попадании тяжёлого ассета, а не молча пропускать регрессию.
 
-Source/dist contract требует у literal `<img>` явные `width`, `height`, `alt`, `loading` и `decoding`, запрещает конфликт `loading="lazy"` + `fetchpriority="high"`, а у `<audio>/<video>` требует консервативный `preload="none"` или `metadata`. Hero/LCP-картинка должна быть `loading="eager"`; изображения ниже экрана — `loading="lazy"`.
+Source/dist contract требует у literal `<img>` явные `width`, `height`, `alt`, `loading` и `decoding`, запрещает конфликт `loading="lazy"` + `fetchpriority="high"`, а у `<audio>/<video>` требует консервативный `preload="none"` или `metadata`. Выбор политики по смыслу проверяется вручную перед релизом: hero/LCP-картинка должна быть `loading="eager"`, изображения ниже экрана — `loading="lazy"`.
 
 30 FPS для `LOW`, adaptive count/window, защёлкивание low, hardware thresholds, запрет `setInterval` в starter и конкретные bundle budgets — политика этого harness, а не численные требования Telegram. Официальные рекомендации дают сигналы адаптации и советуют плавный интерфейс; выбранные здесь консервативные defaults уменьшают нагрев игры и могут быть ужесточены под продукт.
 

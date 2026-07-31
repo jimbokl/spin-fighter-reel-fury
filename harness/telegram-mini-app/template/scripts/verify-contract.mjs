@@ -19,7 +19,7 @@ const TEXT_EXTENSIONS = new Set([
   '.css', '.htm', '.html', '.js', '.json', '.mjs', '.svg', '.webmanifest'
 ]);
 
-const PLACEHOLDER_NAMES = ['APP_NAME', 'BOT_USERNAME', 'SHORT_NAME'];
+const PLACEHOLDER_NAMES = ['APP_NAME', 'APP_NAME_JS', 'BOT_USERNAME', 'SHORT_NAME'];
 const IMAGE_EXTENSIONS = new Set(['.avif', '.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp']);
 const FONT_EXTENSIONS = new Set(['.otf', '.ttf', '.woff', '.woff2']);
 const AUDIO_EXTENSIONS = new Set(['.aac', '.m4a', '.mp3', '.ogg', '.opus', '.wav']);
@@ -258,8 +258,15 @@ function assertLegacyBuildConfig(root) {
   assert.match(viteConfig, /Chrome\s*>=\s*49/, 'Legacy build needs an explicit Chromium compatibility floor');
 
   const packagePath = resolve(root, 'package.json');
+  const packageLockPath = resolve(root, 'package-lock.json');
   assert.ok(existsSync(packagePath), 'package.json is missing');
+  assert.ok(existsSync(packageLockPath), 'package-lock.json is missing');
   const packageJson = JSON.parse(readFileSync(packagePath, 'utf8'));
+  assert.equal(
+    packageJson.engines && packageJson.engines.node,
+    '^20.19.0 || >=22.12.0',
+    'package.json must declare the Node.js runtime supported by Vite'
+  );
   const devDependencies = packageJson.devDependencies || {};
   assert.ok(devDependencies['@vitejs/plugin-legacy'], 'package.json is missing @vitejs/plugin-legacy');
   assert.ok(devDependencies.terser, 'package.json is missing terser for the legacy build');
@@ -276,7 +283,11 @@ function assertPerformanceContract(root, corpus, indexHtml, sourceMode) {
     assert.match(moduleSource, /registerActivityResource\s*\(/, 'Missing media/network resource lifecycle registry');
     assert.match(moduleSource, /registerViewportResource\s*\(/, 'Missing viewport-aware resource lifecycle registry');
     assert.match(moduleSource, /window\.IntersectionObserver/, 'Viewport resources need feature-detected IntersectionObserver');
-    assert.match(moduleSource, /observer\.disconnect\s*\(/, 'Viewport resources need an explicit observer cleanup path');
+    assert.match(
+      moduleSource,
+      /function disconnectObserver\s*\([\s\S]{0,500}currentObserver\.disconnect\s*\(/,
+      'Viewport resources need an explicit observer cleanup path'
+    );
     assert.match(moduleSource, /registerAudioContext\s*\(/, 'Missing lifecycle-aware muted AudioContext registry');
     assert.match(moduleSource, /window\.PerformanceObserver/, 'Missing feature-detected adaptive jank observer');
     assert.match(moduleSource, /long-animation-frame/, 'Adaptive guard must prefer long-animation-frame entries');

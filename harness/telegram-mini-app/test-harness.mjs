@@ -5,13 +5,13 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
-  symlinkSync,
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { runInNewContext } from 'node:vm';
 
 const harnessRoot = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(harnessRoot, '..', '..');
@@ -20,7 +20,7 @@ const temporaryRoot = mkdtempSync(join(tmpdir(), 'telegram-mini-app-harness-'));
 const output = resolve(temporaryRoot, 'generated-mini-app');
 
 const expected = {
-  name: 'Harness Smoke Arena',
+  name: "O'Reilly \"Prime\" & <Harness>",
   bot: 'HarnessSmokeBot',
   shortName: 'harness_smoke_arena'
 };
@@ -71,27 +71,38 @@ function projectTextFiles(root) {
 function assertGeneratorSubstitutions(root) {
   const files = projectTextFiles(root);
   const corpus = files.map(path => readFileSync(path, 'utf8')).join('\n');
-  for (const name of ['APP_NAME', 'BOT_USERNAME', 'SHORT_NAME']) {
+  for (const name of ['APP_NAME', 'APP_NAME_JS', 'BOT_USERNAME', 'SHORT_NAME']) {
     assert.ok(!corpus.includes('__' + name + '__'), `Unresolved generator token: __${name}__`);
     assert.ok(!corpus.includes('{{' + name + '}}'), `Unresolved generator token: {{${name}}}`);
   }
-  assert.ok(corpus.includes(expected.name), 'Generated project is missing the requested app name');
   assert.ok(corpus.includes(expected.bot), 'Generated project is missing the requested bot username');
   assert.ok(corpus.includes(expected.shortName), 'Generated project is missing the requested short name');
+
+  const runtimeSandbox = { window: {} };
+  runInNewContext(readFileSync(resolve(root, 'public/runtime-config.js'), 'utf8'), runtimeSandbox);
+  assert.equal(
+    runtimeSandbox.window.TELEGRAM_MINI_APP_CONFIG.appName,
+    expected.name,
+    'Generated runtime config must preserve the requested app name exactly'
+  );
 }
 
 try {
   assert.ok(existsSync(generator), `Generator is missing: ${generator}`);
 
-  run(process.execPath, [
+  const generation = run(process.execPath, [
     generator,
     output,
     '--name', expected.name,
     '--bot', '@' + expected.bot,
     '--short-name', expected.shortName
   ]);
+  assert.match(generation.stdout, /\bnpm ci\b/, 'Generator quickstart must use the locked dependency graph');
+  assert.doesNotMatch(generation.stdout, /cp \.env\.example/, 'Generator must not advertise an unused env file');
 
   assert.ok(existsSync(resolve(output, 'index.html')), 'Generator did not create index.html');
+  assert.ok(existsSync(resolve(output, 'package-lock.json')), 'Generator did not create a reproducible dependency lock');
+  assert.ok(existsSync(resolve(output, '.gitignore')), 'Generator did not create a safe .gitignore');
   assert.ok(!existsSync(resolve(output, 'node_modules')), 'Generator copied template node_modules');
   assert.ok(!existsSync(resolve(output, 'dist')), 'Generator copied a stale template dist artifact');
   assert.ok(existsSync(resolve(output, 'scripts/verify-source.mjs')), 'Source verifier was not generated');
@@ -114,6 +125,8 @@ try {
   assert.match(workflow, /node scripts\/test-boot\.mjs/, 'Pages workflow skips resilient boot verification');
   assert.match(workflow, /node scripts\/test-performance\.mjs/, 'Pages workflow skips performance verification');
   assert.match(workflow, /node scripts\/test-bridge\.mjs/, 'Pages workflow skips bridge lifecycle verification');
+  assert.match(workflow, /run: npm ci\b/, 'Pages workflow must install the locked dependency graph with npm ci');
+  assert.doesNotMatch(workflow, /npm install\b/, 'Pages workflow must not fall back to an unlocked install');
   assert.match(workflow, /npm run build/, 'Pages workflow skips the production build');
   assert.match(workflow, /node scripts\/verify-dist\.mjs dist/, 'Pages workflow skips dist verification');
   assert.match(workflow, /actions\/upload-pages-artifact@v\d+/, 'Pages workflow does not upload a Pages artifact');
@@ -127,6 +140,11 @@ try {
 
   const generatedIndexPath = resolve(output, 'index.html');
   const generatedIndex = readFileSync(generatedIndexPath, 'utf8');
+  assert.match(
+    generatedIndex,
+    /O&#39;Reilly &quot;Prime&quot; &amp; &lt;Harness&gt;/,
+    'Generator must HTML-escape a display name before inserting it into markup'
+  );
 
   function assertSourceMarkupFailure(markup, pattern, message) {
     writeFileSync(generatedIndexPath, generatedIndex.replace('</main>', `${markup}\n</main>`));
@@ -162,6 +180,12 @@ try {
   const packageJsonPath = resolve(output, 'package.json');
   assert.ok(existsSync(packageJsonPath), 'Generated project is missing package.json');
   const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
+  assert.equal(packageJson.version, '0.2.0', 'Generated package.json must carry the current harness version');
+  assert.equal(
+    packageJson.engines && packageJson.engines.node,
+    '^20.19.0 || >=22.12.0',
+    'Generated package.json must declare the supported Node.js runtime'
+  );
   assert.ok(packageJson.scripts && packageJson.scripts.build, 'Generated package.json needs a build script');
   assert.ok(packageJson.scripts['verify:source'], 'Generated package.json needs verify:source');
   assert.ok(packageJson.scripts['verify:boot'], 'Generated package.json needs verify:boot');
@@ -172,18 +196,16 @@ try {
   assert.ok(packageJson.devDependencies && packageJson.devDependencies['@vitejs/plugin-legacy'], 'Generated package.json needs @vitejs/plugin-legacy');
   assert.ok(packageJson.devDependencies && packageJson.devDependencies.terser, 'Generated package.json needs terser');
 
-  const localBin = resolve(repositoryRoot, 'node_modules', '.bin');
+  run('npm', ['ci', '--no-audit', '--no-fund'], { cwd: output });
+  assert.ok(existsSync(resolve(output, 'node_modules')), 'Clean npm ci did not install the generated project');
+
+  const localBin = resolve(output, 'node_modules', '.bin');
   const buildEnvironment = {
     ...process.env,
     PATH: existsSync(localBin) ? localBin + delimiter + (process.env.PATH || '') : (process.env.PATH || '')
   };
   const viteBinary = resolve(localBin, process.platform === 'win32' ? 'vite.cmd' : 'vite');
   if (existsSync(viteBinary)) {
-    symlinkSync(
-      resolve(repositoryRoot, 'node_modules'),
-      resolve(output, 'node_modules'),
-      process.platform === 'win32' ? 'junction' : 'dir'
-    );
     run('npm', ['run', 'build'], { cwd: output, env: buildEnvironment });
     run(process.execPath, ['scripts/verify-dist.mjs', 'dist'], { cwd: output });
 
@@ -318,7 +340,7 @@ try {
       'maxLegacyInitialBytes'
     );
   } else {
-    console.log('Build smoke skipped: install repository dependencies to exercise the dist verifier.');
+    assert.fail('Generated project is missing the locked Vite installation after npm ci');
   }
 
   console.log(`Harness smoke test passed: ${expected.name} (${expected.shortName})`);

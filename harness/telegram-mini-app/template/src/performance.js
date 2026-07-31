@@ -925,13 +925,23 @@ export function createPerformanceController(options) {
       if (state.active) syncTarget(visible);
     }
 
+    function disconnectObserver() {
+      var currentObserver = observer;
+      observer = null;
+      if (!currentObserver || !isFunction(currentObserver.disconnect)) return;
+      try {
+        currentObserver.disconnect();
+      } catch (error) {
+        reportActiveTaskError(error);
+      }
+    }
+
     if (isFunction(Observer)) {
       try {
         observer = new Observer(handleIntersection, viewportOptions || {});
         observer.observe(element);
       } catch (error) {
-        if (observer && isFunction(observer.disconnect)) observer.disconnect();
-        observer = null;
+        disconnectObserver();
         visible = true;
         if (state.active) syncTarget(true);
       }
@@ -939,8 +949,7 @@ export function createPerformanceController(options) {
 
     function cleanup() {
       if (disposed) return;
-      if (observer && isFunction(observer.disconnect)) observer.disconnect();
-      observer = null;
+      disconnectObserver();
       syncTarget(false);
       unregisterActivity();
       disposed = true;

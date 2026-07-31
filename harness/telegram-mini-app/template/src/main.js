@@ -30,7 +30,7 @@ function insetText(inset) {
 }
 
 function runtimeName() {
-  return config.appName || '__APP_NAME__';
+  return config.appName || "__APP_NAME_JS__";
 }
 
 function signalBootReady() {

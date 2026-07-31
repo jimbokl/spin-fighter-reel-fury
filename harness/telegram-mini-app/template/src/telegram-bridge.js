@@ -371,7 +371,10 @@ export function createTelegramBridge(options) {
       bindAppEvent('activated');
       bindAppEvent('deactivated');
     }
-    if (app.BackButton && isFunction(app.BackButton.onClick)) safeCall(app.BackButton, 'onClick', [handleNativeBack]);
+    if (app.BackButton) {
+      if (isFunction(app.BackButton.onClick)) safeCall(app.BackButton, 'onClick', [handleNativeBack]);
+      safeCall(app.BackButton, backButtonVisible ? 'show' : 'hide');
+    }
     if (config.syncTelegramColors !== false) {
       if (app.themeParams && safeColor(app.themeParams.bg_color)) safeCall(app, 'setBackgroundColor', [app.themeParams.bg_color]);
       if (app.themeParams && safeColor(app.themeParams.secondary_bg_color)) safeCall(app, 'setHeaderColor', [app.themeParams.secondary_bg_color]);
@@ -424,7 +427,11 @@ export function createTelegramBridge(options) {
         safeCall(app, 'offEvent', [appBindings[index].name, appBindings[index].handler]);
       }
     }
-    if (app && app.BackButton && isFunction(app.BackButton.offClick)) safeCall(app.BackButton, 'offClick', [handleNativeBack]);
+    if (app && app.BackButton) {
+      if (backButtonVisible) safeCall(app.BackButton, 'hide');
+      if (isFunction(app.BackButton.offClick)) safeCall(app.BackButton, 'offClick', [handleNativeBack]);
+    }
+    backButtonVisible = false;
     appBindings = [];
     listeners = [];
     backListeners = [];

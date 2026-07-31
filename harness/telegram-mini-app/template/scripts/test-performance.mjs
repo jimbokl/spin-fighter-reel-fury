@@ -26,6 +26,7 @@ let monotonicTime = 0;
 const frames = new Map();
 const timers = new Map();
 const rootAttributes = new Map();
+const reportedErrors = [];
 const fakeDocument = eventTarget({
   hidden: false,
   visibilityState: 'visible',
@@ -53,7 +54,9 @@ const fakeWindow = eventTarget({
   },
   matchMedia() { return motionPreference; },
   performance: { now() { return monotonicTime; } },
-  console
+  console: {
+    error(...args) { reportedErrors.push(args); }
+  }
 });
 
 function installPerformanceObserver(supportedEntryTypes, rejectedEntryTypes = []) {
@@ -366,6 +369,30 @@ assert.equal(fallbackResumes, 1, 'Old WebViews without IntersectionObserver must
 unregisterViewportFallback();
 assert.equal(fallbackPauses, 1, 'Fallback viewport resources still need deterministic cleanup');
 viewportFallbackController.destroy();
+
+let throwingObserverCallback = null;
+fakeWindow.IntersectionObserver = function ThrowingDisconnectObserver(callback) {
+  throwingObserverCallback = callback;
+};
+fakeWindow.IntersectionObserver.prototype.observe = function () {};
+fakeWindow.IntersectionObserver.prototype.disconnect = function () {
+  throw new Error('Synthetic disconnect failure');
+};
+let throwingObserverPauses = 0;
+let throwingObserverResumes = 0;
+const throwingObserverController = createPerformanceController({ performanceMode: 'balanced' });
+throwingObserverController.init();
+const unregisterThrowingObserver = throwingObserverController.registerViewportResource(viewportElement, {
+  pause() { throwingObserverPauses += 1; },
+  resume() { throwingObserverResumes += 1; }
+});
+throwingObserverCallback([{ target: viewportElement, isIntersecting: true, intersectionRatio: 1 }]);
+assert.equal(throwingObserverResumes, 1);
+const errorsBeforeThrowingCleanup = reportedErrors.length;
+assert.doesNotThrow(unregisterThrowingObserver, 'Observer cleanup errors must not leak the resource');
+assert.equal(throwingObserverPauses, 2, 'Cleanup must pause the resource even when observer.disconnect() throws');
+assert.equal(reportedErrors.length, errorsBeforeThrowingCleanup + 1, 'Disconnect failure must remain observable');
+throwingObserverController.destroy();
 
 let audioResumes = 0;
 let audioSuspends = 0;

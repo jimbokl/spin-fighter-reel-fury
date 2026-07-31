@@ -87,7 +87,7 @@ unregisterScene();
 sample. `deactivated`, hidden, `pagehide` и freeze всегда сильнее пересечения:
 изменение visibility в background не разбудит ресурс. В старом WebView без API
 helper fail-open вызывает `resume()`, сохраняя функциональность. `unregisterScene()`
-и `performance.destroy()` ставят ресурс на паузу и отключают observer.
+и `window.TelegramMiniAppHarness.performance.destroy()` ставят ресурс на паузу и отключают observer.
 
 ### Adaptive heat/jank guard
 
@@ -135,7 +135,7 @@ window.TelegramMiniAppHarness.performance.setMode('auto'); // снова авт�
 - Отключайте большие blur/filter/backdrop-filter, тени и particles в low profile.
 - Для canvas рисуйте только при изменениях, ограничивайте DPR и количество объектов; не держите пустой цикл.
 - Для offscreen video/canvas/анимаций используйте `registerViewportResource()`; `display:none` сам по себе не гарантирует остановку вашего JavaScript.
-- Делите JavaScript-задачи, приближающиеся к 50 мс, через `await performance.yieldToMain()` или Worker.
+- Делите JavaScript-задачи, приближающиеся к 50 мс, через `await window.TelegramMiniAppHarness.performance.yieldToMain()` или Worker.
 - Указывайте `width`, `height` и `alt` у `<img>`; hero загружайте eager, offscreen media — lazy.
 - У literal `<img>` явно задавайте `loading` и `decoding`; не сочетайте `loading="lazy"` с `fetchpriority="high"`. Для `<audio>/<video>` задавайте `preload="none"` или `metadata`.
 - Не используйте один тяжёлый 512px PNG одновременно как favicon и стартовую manifest-иконку. Браузер может запросить оба объявления при cold start: держите отдельный маленький favicon и лёгкую manifest-иконку первой в `icons`.
