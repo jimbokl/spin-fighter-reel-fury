@@ -3,6 +3,9 @@ import { createTelegramBridge } from './telegram-bridge.js';
 import { createPerformanceController } from './performance.js';
 
 var config = window.TELEGRAM_MINI_APP_CONFIG || {};
+var performanceController = null;
+var bridge = null;
+var applicationStarted = false;
 
 function byId(id) {
   return document.getElementById(id);
@@ -30,20 +33,24 @@ function runtimeName() {
   return config.appName || '__APP_NAME__';
 }
 
-text('appName', runtimeName());
-text('environmentLabel', String(config.environment || 'development').toUpperCase() + ' HARNESS');
-document.title = runtimeName();
-
-var performanceController = createPerformanceController(config);
-performanceController.init();
-
-var bridge = createTelegramBridge({
-  config: config,
-  onAttribution: function (attribution) {
-    var current = attribution.current || attribution.lastTouch;
-    text('actionNote', current ? 'Attributed launch: ' + current : 'Ready for your product flow.');
+function signalBootReady() {
+  try {
+    if (typeof window.TelegramMiniAppBootReady === 'function') window.TelegramMiniAppBootReady();
+  } catch (error) {
+    // The application is usable even if a custom boot surface was removed.
   }
-});
+}
+
+function signalBootFailure(reason, error) {
+  try {
+    if (typeof window.TelegramMiniAppBootFail === 'function') window.TelegramMiniAppBootFail(reason || 'init');
+  } catch (bootError) {
+    // Reporting must never replace the original startup failure.
+  }
+  if (window.console && typeof window.console.error === 'function') {
+    window.console.error('Telegram Mini App startup failed', error);
+  }
+}
 
 function render(state) {
   var badge = byId('connectionBadge');
@@ -77,40 +84,77 @@ function renderPerformance(state) {
   text('lifecycleNote', state.active ? 'Animation scheduler is available' : 'Frames and UI work are suspended');
 }
 
-bridge.subscribe(render);
-performanceController.subscribe(renderPerformance);
+function startApplication() {
+  if (applicationStarted) return;
+  applicationStarted = true;
 
-bridge.onBack(function () {
-  bridge.hideBackButton();
-  text('backButton', 'Show BackButton');
-  text('actionNote', 'Native BackButton handled inside the Mini App.');
-  bridge.haptic('selection');
-});
+  try {
+    text('appName', runtimeName());
+    text('environmentLabel', String(config.environment || 'development').toUpperCase() + ' HARNESS');
+    document.title = runtimeName();
 
-byId('hapticButton').addEventListener('click', function () {
-  var didHaptic = bridge.haptic('success');
-  text('actionNote', didHaptic ? 'Telegram haptic delivered.' : 'Haptics become available inside Telegram.');
-});
+    performanceController = createPerformanceController(config);
+    performanceController.init();
 
-byId('backButton').addEventListener('click', function () {
-  var visible = bridge.toggleBackButton();
-  var connected = bridge.getState().connected;
-  text('backButton', visible ? 'Hide BackButton' : 'Show BackButton');
-  if (!connected) text('actionNote', 'BackButton preview requires Telegram.');
-  else text('actionNote', visible ? 'Native BackButton is visible.' : 'Native BackButton is hidden.');
-});
+    bridge = createTelegramBridge({
+      config: config,
+      onAttribution: function (attribution) {
+        var current = attribution.current || attribution.lastTouch;
+        text('actionNote', current ? 'Attributed launch: ' + current : 'Ready for your product flow.');
+      }
+    });
 
-window.addEventListener('telegram-mini-app:attribution', function (event) {
-  var detail = event.detail || {};
-  if (detail.current) text('actionNote', 'Startapp hook received: ' + detail.current);
-});
+    bridge.subscribe(render);
+    performanceController.subscribe(renderPerformance);
 
-bridge.init().then(function () {
-  render(bridge.getState());
-});
+    bridge.onBack(function () {
+      bridge.hideBackButton();
+      text('backButton', 'Show BackButton');
+      text('actionNote', 'Native BackButton handled inside the Mini App.');
+      bridge.haptic('selection');
+    });
 
-window.TelegramMiniAppHarness = {
-  bridge: bridge,
-  performance: performanceController,
-  config: config
-};
+    byId('hapticButton').addEventListener('click', function () {
+      var didHaptic = bridge.haptic('success');
+      text('actionNote', didHaptic ? 'Telegram haptic delivered.' : 'Haptics become available inside Telegram.');
+    });
+
+    byId('backButton').addEventListener('click', function () {
+      var visible = bridge.toggleBackButton();
+      var connected = bridge.getState().connected;
+      text('backButton', visible ? 'Hide BackButton' : 'Show BackButton');
+      if (!connected) text('actionNote', 'BackButton preview requires Telegram.');
+      else text('actionNote', visible ? 'Native BackButton is visible.' : 'Native BackButton is hidden.');
+    });
+
+    window.addEventListener('telegram-mini-app:attribution', function (event) {
+      var detail = event.detail || {};
+      if (detail.current) text('actionNote', 'Startapp hook received: ' + detail.current);
+    });
+
+    window.TelegramMiniAppHarness = {
+      bridge: bridge,
+      performance: performanceController,
+      config: config
+    };
+
+    var startup = bridge.init().then(function () {
+      render(bridge.getState());
+      signalBootReady();
+    });
+    startup.then(null, function (error) {
+      signalBootFailure('bridge', error);
+    });
+  } catch (error) {
+    signalBootFailure('init', error);
+  }
+}
+
+// The entry lives after the shell, so it can start before a slow deferred SDK
+// settles. If an integrator moves it into <head>, the same code remains safe;
+// a SystemJS legacy entry that arrives after DOMContentLoaded starts immediately.
+if (document.readyState === 'loading' && !byId('app')) {
+  document.addEventListener('DOMContentLoaded', startApplication, false);
+} else {
+  startApplication();
+}

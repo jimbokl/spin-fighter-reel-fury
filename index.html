@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#08060d">
 <meta name="color-scheme" content="dark">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Spin Fighter: Reel Fury</title>
 <meta name="description" content="Spin Fighter: Reel Fury — неоновый reel-fighting с шестью врагами, умным ИИ, лутом и бесконечной прогрессией.">
 <meta property="og:type" content="website">
@@ -26,7 +27,7 @@
 <link rel="manifest" href="./site.webmanifest">
 <style>
 /* ═══════════════════════════════════════════════════════════
-   SPIN FIGHTER: REEL FURY — v2.4 «Safe Run»
+   SPIN FIGHTER: REEL FURY — v2.5 «Resilient Arena»
    Тёмное неоновое казино · золото, дым и электричество
    ═══════════════════════════════════════════════════════════ */
 :root {
@@ -90,9 +91,49 @@ body {
   }
 }
 
+/* Independent ES5 boot surface. It remains usable even when the bundled game
+   cannot be parsed by an outdated Android System WebView. */
+.boot-shell {
+  position:fixed; top:0; right:0; bottom:0; left:0; z-index:10001;
+  display:flex; align-items:center; justify-content:center;
+  padding:24px; text-align:center; background:
+    radial-gradient(circle at 50% 42%, rgba(232,193,99,.13), transparent 32%),
+    linear-gradient(180deg,#08060d,#0d0814 72%,#08060d);
+  color:#ece7f5; transition:opacity .22s ease, visibility .22s ease;
+}
+.boot-shell.ready { opacity:0; visibility:hidden; pointer-events:none; }
+.boot-card { width:100%; max-width:360px; }
+.boot-logo {
+  color:#f2d581; font-size:1.65rem; font-weight:900; letter-spacing:.08em;
+  text-transform:uppercase; text-shadow:0 0 24px rgba(232,193,99,.28);
+}
+.boot-sub { margin-top:3px; color:#c89b3c; font-size:.58rem; letter-spacing:.38em; text-transform:uppercase; }
+.boot-spinner {
+  width:30px; height:30px; margin:24px auto 14px; border-radius:50%;
+  border:2px solid rgba(232,193,99,.16); border-top-color:#e8c163;
+  animation:bootSpin .9s linear infinite;
+}
+.boot-message { color:#a89bb9; font-size:.72rem; line-height:1.5; }
+.boot-help { display:none; margin:10px auto 0; color:#887d99; font-size:.64rem; line-height:1.5; }
+.boot-retry {
+  display:none; min-height:44px; margin:18px auto 0; padding:9px 22px; border-radius:10px;
+  border:1px solid rgba(232,193,99,.7); background:linear-gradient(180deg,#f2d581,#b98828);
+  color:#130d08; font:900 .72rem/1 'Segoe UI',system-ui,sans-serif; letter-spacing:.08em;
+  text-transform:uppercase; cursor:pointer; box-shadow:0 8px 25px rgba(200,155,60,.22);
+}
+.boot-build { margin-top:12px; color:#5f556e; font-size:.52rem; letter-spacing:.08em; }
+.boot-shell.failed .boot-spinner { display:none; }
+.boot-shell.failed .boot-message { color:#f5dfaa; }
+.boot-shell.failed .boot-help,
+.boot-shell.failed .boot-retry { display:block; }
+@keyframes bootSpin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .boot-spinner { animation-duration:1.8s; }
+}
+
 /* ── Живой фон комнаты ─────────────────────────────── */
 body::before {
-  content:''; position:fixed; inset:-25%;
+  content:''; position:fixed; top:-25%; right:-25%; bottom:-25%; left:-25%;
   background:
     radial-gradient(38% 42% at 22% 26%, rgba(200,155,60,0.16), transparent 62%),
     radial-gradient(34% 40% at 80% 72%, rgba(180,74,236,0.14), transparent 62%),
@@ -108,7 +149,7 @@ body::before {
 }
 /* Плёночное зерно */
 body::after {
-  content:''; position:fixed; inset:0; z-index:9999; pointer-events:none;
+  content:''; position:fixed; top:0; right:0; bottom:0; left:0; z-index:9999; pointer-events:none;
   opacity:.05; mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -116,7 +157,7 @@ body::after {
 /* Telegram WebView чаще ограничен GPU, а не вычислениями. В компактном окне
    сохраняем арт-дирекшн, но убираем непрерывные compositor-эффекты. */
 html.effects-lite body::before {
-  inset:0; filter:none; animation:none; transform:none; opacity:.92;
+  top:0; right:0; bottom:0; left:0; filter:none; animation:none; transform:none; opacity:.92;
 }
 html.effects-lite body::after { display:none; }
 html.effects-lite .fighter-panel,
@@ -188,7 +229,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 }
 /* Золотая кайма-обводка */
 #game::before {
-  content:''; position:absolute; inset:0; border-radius:18px; pointer-events:none; z-index:60;
+  content:''; position:absolute; top:0; right:0; bottom:0; left:0; border-radius:18px; pointer-events:none; z-index:60;
   padding:1px;
   background:linear-gradient(150deg, rgba(232,193,99,.55), transparent 28%, transparent 72%, rgba(189,92,245,.4));
   -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -196,7 +237,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 }
 /* Виньетка */
 #game::after {
-  content:''; position:absolute; inset:0; pointer-events:none; z-index:55;
+  content:''; position:absolute; top:0; right:0; bottom:0; left:0; pointer-events:none; z-index:55;
   background:radial-gradient(ellipse at center, transparent 52%, rgba(0,0,0,0.55) 100%);
 }
 #game.shake-lite { animation: shakeL .28s ease-out; }
@@ -208,7 +249,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 
 /* Вспышка удара поверх всего */
 #hitFlash {
-  position:absolute; inset:0; z-index:58; pointer-events:none; opacity:0;
+  position:absolute; top:0; right:0; bottom:0; left:0; z-index:58; pointer-events:none; opacity:0;
   background:radial-gradient(ellipse at center, rgba(255,120,90,.4), transparent 65%);
   transition:opacity .45s ease-out;
 }
@@ -217,7 +258,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 #hitFlash.gold { background:radial-gradient(ellipse at center, rgba(232,193,99,.45), transparent 68%); }
 
 /* Слой частиц */
-#fxCanvas { position:absolute; inset:0; width:100%; height:100%; z-index:52; pointer-events:none; }
+#fxCanvas { position:absolute; top:0; right:0; bottom:0; left:0; width:100%; height:100%; z-index:52; pointer-events:none; }
 
 /* ═══ ШАПКА ═══════════════════════════════════════════ */
 .header {
@@ -289,7 +330,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
   overflow:hidden;
 }
 .bar-fill::after {
-  content:''; position:absolute; inset:0;
+  content:''; position:absolute; top:0; right:0; bottom:0; left:0;
   background:linear-gradient(100deg, transparent 25%, rgba(255,255,255,.55) 50%, transparent 75%);
   transform:translateX(-100%);
   animation: barShine 3.4s ease-in-out infinite;
@@ -359,7 +400,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 }
 /* Пол-сцена под барабанами */
 .arena::before {
-  content:''; position:absolute; inset:0; pointer-events:none;
+  content:''; position:absolute; top:0; right:0; bottom:0; left:0; pointer-events:none;
   background:
     radial-gradient(58% 46% at 50% 50%, rgba(232,193,99,.07), transparent 70%),
     repeating-linear-gradient(90deg, rgba(255,255,255,.014) 0 2px, transparent 2px 5px);
@@ -411,7 +452,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 }
 /* Стеклянный блик */
 .reel::after {
-  content:''; position:absolute; inset:0; pointer-events:none; z-index:6;
+  content:''; position:absolute; top:0; right:0; bottom:0; left:0; pointer-events:none; z-index:6;
   background:linear-gradient(158deg, rgba(255,255,255,.10) 0%, transparent 38%, transparent 74%, rgba(255,255,255,.04) 100%);
 }
 .reel-strip {
@@ -514,7 +555,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 
 /* ── Прогноз столкновения: объясняет математику в момент решения ── */
 .tactical-panel {
-  width:min(100%, 390px); margin-top:10px; padding:8px 9px; position:relative; z-index:9;
+  width:100%; max-width:390px; width:min(100%, 390px); margin-top:10px; padding:8px 9px; position:relative; z-index:9;
   border:1px solid rgba(51,220,234,.24); border-radius:12px;
   background:linear-gradient(145deg,rgba(12,18,25,.94),rgba(13,8,20,.94));
   box-shadow:0 10px 28px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.035);
@@ -627,7 +668,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
   transition:transform .16s var(--ease-snap), border-color .2s, box-shadow .2s, color .2s, background .2s;
 }
 .btn::before {
-  content:''; position:absolute; inset:0;
+  content:''; position:absolute; top:0; right:0; bottom:0; left:0;
   background:linear-gradient(100deg, transparent 30%, rgba(255,255,255,.22) 50%, transparent 70%);
   transform:translateX(-120%); transition:transform .55s ease;
 }
@@ -791,7 +832,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 
 /* ═══ ЭКРАН РЕЗУЛЬТАТА ════════════════════════════════ */
 .result-overlay {
-  position:absolute; inset:0; z-index:100;
+  position:absolute; top:0; right:0; bottom:0; left:0; z-index:100;
   display:none; flex-direction:column; align-items:center; justify-content:flex-start;
   padding:20px 14px calc(20px + var(--tg-content-safe-area-inset-bottom, 0px)); overflow-y:auto;
   padding-top:max(20px, var(--tg-content-safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
@@ -935,7 +976,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 
 /* ═══ ЭКРАН СТАРТА ════════════════════════════════════ */
 .intro-overlay {
-  position:absolute; inset:0; z-index:110;
+  position:absolute; top:0; right:0; bottom:0; left:0; z-index:110;
   display:flex; flex-direction:column; align-items:center; justify-content:center;
   padding:24px 10px; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;
   background:radial-gradient(ellipse at center, rgba(24,15,36,.9), rgba(4,2,8,.98));
@@ -1011,12 +1052,12 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 
 /* ── Подтверждение сброса сохранённого забега ───────── */
 .confirm-overlay {
-  position:absolute; inset:0; z-index:230; display:none; align-items:center; justify-content:center;
+  position:absolute; top:0; right:0; bottom:0; left:0; z-index:230; display:none; align-items:center; justify-content:center;
   padding:18px; background:rgba(3,2,7,.82); backdrop-filter:blur(8px);
 }
 .confirm-overlay.show { display:flex; }
 .confirm-sheet {
-  width:min(360px,100%); padding:18px; border-radius:16px; text-align:center;
+  width:100%; max-width:360px; width:min(360px,100%); padding:18px; border-radius:16px; text-align:center;
   background:linear-gradient(160deg, #191123, #0c0812); border:1px solid rgba(255,79,69,.32);
   box-shadow:0 24px 70px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06);
 }
@@ -1029,7 +1070,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 .btn-danger:hover, .btn-danger:focus-visible { color:#fff; border-color:#ff6d64; }
 /* ═══ СПРАВОЧНИК / ПЕРВЫЙ ЗАПУСК ═══════════════════ */
 .guide-overlay {
-  position:absolute; inset:0; z-index:180; display:none; align-items:center; justify-content:center;
+  position:absolute; top:0; right:0; bottom:0; left:0; z-index:180; display:none; align-items:center; justify-content:center;
   padding:12px; background:rgba(4,2,8,.92); backdrop-filter:blur(14px);
 }
 .guide-overlay.show { display:flex; animation:fadeUp .26s var(--ease-out); }
@@ -1087,7 +1128,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 
 /* ═══ ПОРТРЕТНЫЙ РЕЖИМ НА ТЕЛЕФОНЕ ══════════════════ */
 .orientation-gate {
-  position:absolute; inset:0; z-index:220; display:none;
+  position:absolute; top:0; right:0; bottom:0; left:0; z-index:220; display:none;
   flex-direction:column; align-items:center; justify-content:center; gap:12px;
   padding:24px; text-align:center;
   background:
@@ -1194,9 +1235,13 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
   .loot-panel, .loadout-strip { margin-bottom:6px; }
   .tactical-panel { margin-top:3px; padding:6px 8px; transform:translateY(-6px); }
   .tactical-head { margin-bottom:0; }
-  .tactical-matchups, .tactical-advice {
+  .tactical-matchups {
     position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);
     clip-path:inset(50%); white-space:nowrap;
+  }
+  .tactical-advice {
+    display:-webkit-box; margin-top:3px; overflow:hidden; color:#b7abc6;
+    font-size:.5rem; line-height:1.25; -webkit-box-orient:vertical; -webkit-line-clamp:2;
   }
 }
 @media (max-width:340px) and (max-height:600px) {
@@ -1204,25 +1249,54 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
   .fighter-panel { padding:4px 5px; }
   .fighter-head { margin-bottom:3px; }
   .focus-label { display:none; }
-  .controls { padding:4px; gap:4px; }
-  .control-row { gap:4px; flex-wrap:nowrap; justify-content:center; }
+  .controls {
+    padding:5px 8px 6px;
+    gap:5px;
+  }
+  .control-row { gap:4px; }
   .control-label, .divider-v, .hint-chip { display:none; }
-  .btn { min-height:34px; padding:3px 6px; }
+  .btn { min-width:0; min-height:44px; padding:4px 5px; }
   .intro-overlay .btn, .confirm-actions .btn { min-height:44px; }
-  .btn-stance { width:34px; min-width:34px; padding:0; font-size:0; }
-  .btn-stance .st-ic { margin:0; font-size:.82rem; }
-  .btn-icon, .btn-nudge { width:34px; min-width:34px; padding:3px; }
-  .btn-ultimate { min-width:48px; padding:3px 5px; }
-  .btn-spin { min-width:70px; padding:5px 8px; margin-left:0; }
-  .btn[data-action="hold"] { min-width:36px; width:36px; padding:0; font-size:0; }
+  .stance-row {
+    display:grid; grid-template-columns:repeat(5,minmax(0,1fr));
+    align-items:stretch; justify-content:stretch;
+  }
+  .stance-row .btn-stance { width:auto; padding:0; font-size:0; }
+  .stance-row .btn-stance .st-ic { margin:0; font-size:.92rem; }
+  .stance-row .btn-icon { width:auto; min-width:0; padding:4px; }
+  .stance-row .btn-ultimate { grid-column:1; min-width:0; padding:4px; font-size:.58rem; }
+  .stance-row .primary-actions {
+    grid-column:2 / -1; display:grid; grid-template-columns:minmax(82px,.9fr) minmax(116px,1.3fr);
+    align-items:stretch; gap:4px; min-width:0; margin-left:0;
+  }
+  .primary-actions .btn-spin, .primary-actions .btn-resolve {
+    width:100%; min-width:0; min-height:44px; padding:5px 6px; margin-left:0;
+    font-size:.67rem; letter-spacing:.06em;
+  }
+  .auto-spin-toggle { min-width:0; min-height:44px; justify-content:center; gap:4px; font-size:.5rem; }
+  .auto-spin-box { width:18px; height:18px; flex:none; }
+  .reel-control-row {
+    display:grid; grid-template-columns:repeat(6,minmax(0,1fr));
+    align-items:stretch; justify-content:stretch;
+  }
+  .reel-control-row .btn-icon,
+  .reel-control-row .btn-nudge { width:auto; min-width:0; padding:4px; }
+  .btn[data-action="hold"] { min-width:0; width:auto; padding:0; font-size:0; }
   .btn[data-action="hold"]::after { position:static; display:block; transform:none; background:none; border:0; box-shadow:none; padding:0; }
   .btn[data-action="hold"]::after { content:'⏸'; font-size:.76rem; }
-  .primary-actions { margin-left:auto; gap:5px; }
-  .primary-actions .btn-spin, .primary-actions .btn-resolve { min-width:78px; padding:5px 8px; }
-  .auto-spin-toggle { font-size:0; gap:0; }
   .reel { width:68px; --cell:23px; }
   .reel-container { gap:4px; }
   .phase-label { top:4px; font-size:.56rem; padding:3px 9px; letter-spacing:.09em; }
+}
+@supports not (display:grid) {
+  @media (max-width:340px) and (max-height:600px) {
+    .stance-row .btn-stance,
+    .stance-row > .btn-icon { flex:1 1 18%; }
+    .stance-row .btn-ultimate { flex:1 1 20%; }
+    .stance-row .primary-actions { flex:1 1 72%; width:auto; margin-left:0; }
+    .stance-row .primary-actions > * { flex:1 1 0; }
+    .reel-control-row .btn { flex:1 1 13%; }
+  }
 }
 @media (orientation:landscape) and (max-height:520px) {
   .orientation-gate { display:flex; }
@@ -1239,6 +1313,66 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 </style>
 </head>
 <body>
+<div class="boot-shell" id="bootShell" role="status" aria-live="polite" data-build="2.5.0">
+  <div class="boot-card">
+    <div class="boot-logo">Spin Fighter</div>
+    <div class="boot-sub">Reel Fury</div>
+    <div class="boot-spinner" aria-hidden="true"></div>
+    <div class="boot-message" id="bootMessage">Загружаю арену…</div>
+    <div class="boot-help" id="bootHelp">Повтори запуск. Если ошибка вернётся — обнови Telegram и Android System WebView.</div>
+    <button class="boot-retry" id="bootRetry" type="button">Повторить запуск</button>
+    <div class="boot-build">BUILD <span id="bootBuild">2.5.0</span></div>
+  </div>
+</div>
+<script>
+// This watchdog intentionally stays ES5 and independent from the game bundle.
+(function () {
+  var shell = document.getElementById('bootShell');
+  var message = document.getElementById('bootMessage');
+  var retry = document.getElementById('bootRetry');
+  window.__spinBootStartedAt = Date.now ? Date.now() : new Date().getTime();
+  window.__spinBootError = '';
+
+  function rememberError(reason) {
+    if (!window.__spinGameReady && !window.__spinBootError) window.__spinBootError = reason || 'runtime';
+  }
+
+  window.__spinBootFail = function () {
+    if (!shell || window.__spinGameReady) return;
+    shell.className = 'boot-shell failed';
+    shell.setAttribute('role', 'alert');
+    shell.setAttribute('aria-live', 'assertive');
+    if (message) message.textContent = 'Арена не запустилась. Попробуй ещё раз.';
+    try {
+      window.sessionStorage.setItem('spin-fighter:boot:last', (window.__spinBootError || 'timeout') + '|' + String(Date.now ? Date.now() : new Date().getTime()));
+    } catch (_) {}
+  };
+
+  window.__spinMarkReady = function () {
+    window.__spinGameReady = true;
+    if (window.__spinBootSlowTimer) window.clearTimeout(window.__spinBootSlowTimer);
+    if (window.__spinBootTimer) window.clearTimeout(window.__spinBootTimer);
+    if (!shell) return;
+    shell.className = 'boot-shell ready';
+    shell.setAttribute('role', 'status');
+    shell.setAttribute('aria-live', 'polite');
+    shell.setAttribute('aria-hidden', 'true');
+    window.setTimeout(function () { shell.style.display = 'none'; }, 260);
+  };
+
+  if (retry) retry.onclick = function () { window.location.reload(); };
+  if (window.addEventListener) {
+    window.addEventListener('error', function (event) {
+      if (event && (event.filename || event.message)) rememberError('script');
+    });
+    window.addEventListener('unhandledrejection', function () { rememberError('promise'); });
+  }
+  window.__spinBootSlowTimer = window.setTimeout(function () {
+    if (!window.__spinGameReady && message) message.textContent = 'Запуск занимает дольше обычного…';
+  }, 3000);
+  window.__spinBootTimer = window.setTimeout(window.__spinBootFail, 8000);
+})();
+</script>
 <div id="stage">
 <div id="game">
 
@@ -1348,13 +1482,13 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
       </div>
     </div>
 
-    <section class="tactical-panel" id="tacticalPanel" aria-label="Прогноз столкновения" aria-live="polite" hidden>
+    <section class="tactical-panel" id="tacticalPanel" role="status" aria-label="Прогноз столкновения" aria-live="polite" aria-atomic="true" hidden>
       <div class="tactical-head">
-        <span class="tactical-kicker">Прогноз столкновения</span>
-        <span class="tactical-score" id="tacticalScore">Сканирую линию…</span>
+        <span class="tactical-kicker" aria-hidden="true">Прогноз столкновения</span>
+        <span class="tactical-score" id="tacticalScore" aria-hidden="true">Сканирую линию…</span>
       </div>
-      <div class="tactical-matchups" id="tacticalMatchups"></div>
-      <span class="tactical-advice" id="tacticalAdvice"></span>
+      <div class="tactical-matchups" id="tacticalMatchups" aria-hidden="true"></div>
+      <span class="tactical-advice" id="tacticalAdvice" aria-hidden="true"></span>
     </section>
 
     <div id="comboBanner"><div class="combo-name"></div><div class="combo-mult"></div></div>
@@ -1362,25 +1496,25 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 
   <!-- ═══ УПРАВЛЕНИЕ ═══ -->
   <div class="controls" id="controls">
-    <div class="control-row">
+    <div class="control-row stance-row">
       <span class="control-label">Стойка</span>
       <button class="btn btn-stance active" data-stance="aggression" aria-pressed="true" data-tip="Урон ×1.20 · входящий урон +12% · +6 гварда"><span class="st-ic">🔥</span>Агрессия</button>
-      <button class="btn btn-stance" data-stance="technique" aria-pressed="false" data-tip="Урон ×1.00 · +2 Фокуса · +8 гварда"><span class="st-ic">🎯</span>Техника</button>
+      <button class="btn btn-stance" data-stance="technique" aria-pressed="false" data-tip="Урон ×1.00 · +2 Фокуса · +8 гварда · до 2 нуджей/холдов"><span class="st-ic">🎯</span>Техника</button>
       <button class="btn btn-stance" data-stance="defense" aria-pressed="false" data-tip="Урон ×0.82 · входящий урон −15% · +12 гварда"><span class="st-ic">🛡️</span>Оборона</button>
       <div class="divider-v"></div>
       <button class="btn btn-icon" id="soundBtn" aria-label="Выключить звук" aria-pressed="true" data-tip="Звук вкл/выкл">🔊</button>
       <button class="btn btn-icon" id="helpBtn" aria-label="Открыть справочник" data-tip="Приёмы и правила">?</button>
       <button class="btn btn-ultimate" id="ultimateBtn" aria-label="Активировать ультимейт" aria-pressed="false" data-tip="При полном заряде удваивает урон следующего столкновения">⚡ ULT</button>
       <div class="primary-actions">
-        <label class="auto-spin-toggle" data-tip="Автоматически крутит и разрешает следующий раунд">
-          <input type="checkbox" id="autoSpinToggle" aria-label="Автоспин">
+        <label class="auto-spin-toggle" data-tip="Автобой: стойка, один выгодный нудж и разрешение">
+          <input type="checkbox" id="autoSpinToggle" aria-label="Автоспин с безопасной коррекцией">
           <span class="auto-spin-box" aria-hidden="true">✓</span>
           <span>Автоспин</span>
         </label>
         <button class="btn btn-spin" id="spinBtn" aria-label="Запустить барабаны" data-tip="Пробел — запустить барабаны">▶ SPIN</button>
       </div>
     </div>
-    <div class="control-row">
+    <div class="control-row reel-control-row">
       <span class="control-label">Барабан</span>
       <button class="btn btn-nudge" data-action="select" data-reel="0" aria-label="Выбрать барабан 1" aria-pressed="false">1</button>
       <button class="btn btn-nudge" data-action="select" data-reel="1" aria-label="Выбрать барабан 2" aria-pressed="false">2</button>
@@ -1420,6 +1554,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
       <div class="camp-hint" id="campHint" aria-live="polite">Монеты можно потратить перед следующим боем</div>
     </div>
     <div class="loadout-strip" id="resultLoadout" role="list" aria-label="Экипировка забега"></div>
+    <button class="btn btn-spin" id="restartBtn" aria-label="Продолжить после боя" data-tip="Продолжить после боя">Сыграть ещё</button>
     <aside class="demo-offer" id="demoOfferCard" aria-label="Демонстрационный рекламный оффер" hidden>
       <div class="demo-offer-media"><img id="demoOfferImage" src="" alt="" loading="lazy"></div>
       <div class="demo-offer-copy">
@@ -1430,7 +1565,6 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
       </div>
       <button class="btn demo-offer-cta" id="demoOfferCta" type="button">Открыть оффер</button>
     </aside>
-    <button class="btn btn-spin" id="restartBtn" aria-label="Продолжить после боя" data-tip="Продолжить после боя">Сыграть ещё</button>
   </div>
 
   <!-- ═══ СТАРТ ═══ -->
@@ -1496,14 +1630,14 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
       <div class="guide-lead">Ты не управляешь случайностью целиком — ты превращаешь выпавшую линию в лучший возможный приём.</div>
       <div class="guide-steps">
         <div class="guide-step"><b><span class="guide-number">1.</span>Стойка + SPIN</b>Агрессия давит, Техника возвращает Фокус, Оборона переживает тяжёлые линии.</div>
-        <div class="guide-step"><b><span class="guide-number">2.</span>Коррекция</b>Выбери барабан 1–3. Нудж сдвигает символ, Холд сохраняет его на следующий спин.</div>
+        <div class="guide-step"><b><span class="guide-number">2.</span>Коррекция</b>Нудж сдвигает символ, Холд сохраняет его. По одному каждого; в Технике — до двух.</div>
         <div class="guide-step"><b><span class="guide-number">3.</span>Разрешить</b>Три пары символов сталкиваются слева направо. Комбо усиливает всю линию.</div>
       </div>
       <div class="guide-rule"><b>Strike</b> › Control › Guard › <b>Strike</b> · Fuel даёт ресурс · Chaos меняет правила</div>
       <div class="guide-section-title">Стойки</div>
       <div class="guide-stances">
         <div class="guide-stance"><img src="./art/symbols/jab.webp" alt=""><strong>Агрессия</strong><br>×1.20 урон, но +12% входящего.</div>
-        <div class="guide-stance"><img src="./art/symbols/focus.webp" alt=""><strong>Техника</strong><br>Баланс, +2 Фокуса за раунд.</div>
+        <div class="guide-stance"><img src="./art/symbols/focus.webp" alt=""><strong>Техника</strong><br>+2 Фокуса и вторая коррекция.</div>
         <div class="guide-stance"><img src="./art/symbols/block.webp" alt=""><strong>Оборона</strong><br>−15% входящего, +12 гварда.</div>
       </div>
       <details class="guide-catalog">
@@ -1525,12 +1659,9 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 
 <!-- Self-hosted SDK: avoids a parser-blocking dependency on telegram.org in mobile WebViews. -->
 <script vite-ignore src="./telegram-web-app.js"></script>
-<script vite-ignore src="./runtime-config.js"></script>
-<script vite-ignore src="./result-intelligence.js"></script>
-<script vite-ignore src="./run-checkpoint.js"></script>
 <script>
 // ES5-compatible first paint guard: Telegram must dismiss its native loader even
-// when the game engine cannot start in an outdated Android System WebView.
+// when any later support script or the game engine cannot start.
 (function () {
   try {
     var telegramApp = window.Telegram && window.Telegram.WebApp;
@@ -1541,7 +1672,10 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
   } catch (_) {}
 })();
 </script>
-<script>
+<script vite-ignore src="./runtime-config.js"></script>
+<script vite-ignore src="./result-intelligence.js"></script>
+<script vite-ignore src="./run-checkpoint.js"></script>
+<script type="module">
 // ═══════════════════════════════════════════════════════════════
 //  SPIN FIGHTER: REEL FURY · ENGINE v2.0
 // ═══════════════════════════════════════════════════════════════
@@ -1960,11 +2094,11 @@ const ENEMY_ROSTER = [
   {
     id:'bastion', name:'Бруно «Сейф»', role:'Tank', portrait:ART.portraits+'bastion.webp',
     trait:'Бронеплита', traitDesc:'Пока гвард выше половины, получает на 15% меньше Strike.',
-    hp:104, guard:52, focusStart:3, focusMax:5, power:1.06, aiAccuracy:.70, maxNudges:1, holdChance:.26, guardRegen:7, guardAbsorption:.58, reward:5,
+    hp:100, guard:48, focusStart:3, focusMax:5, power:1.06, aiAccuracy:.70, maxNudges:1, holdChance:.26, guardRegen:6, guardAbsorption:.58, reward:5,
     reels:[
-      ['block','block','parry','jab','hook','focus','breath','block','grab','coin','jab','dodge'],
-      ['block','block','dodge','jab','hook','focus','breath','block','sweep','coin','jab','parry'],
-      ['block','parry','dodge','hook','uppercut','focus','breath','block','grab','coin','jab','shove']
+      ['block','lowKick','parry','jab','hook','focus','breath','block','grab','coin','jab','dodge'],
+      ['block','shove','dodge','jab','hook','focus','hook','block','sweep','coin','jab','parry'],
+      ['block','parry','dodge','hook','uppercut','focus','breath','block','grab','lowKick','jab','shove']
     ]
   },
   {
@@ -1980,7 +2114,7 @@ const ENEMY_ROSTER = [
   {
     id:'dealer', name:'Мистер Рейз', role:'Grappler', portrait:ART.portraits+'dealer.webp',
     trait:'Двойной захват', traitDesc:'Серия Control получает ещё +12% урона.',
-    hp:124, guard:56, focusStart:3, focusMax:5, power:1.14, aiAccuracy:.84, maxNudges:2, holdChance:.44, guardRegen:6, reward:7,
+    hp:118, guard:50, focusStart:3, focusMax:5, power:1.09, aiAccuracy:.80, maxNudges:2, holdChance:.40, guardRegen:6, reward:7,
     reels:[
       ['jab','hook','block','grab','grab','sweep','focus','dodge','jab','shove','breath','lowKick'],
       ['jab','hook','block','grab','sweep','sweep','focus','parry','jab','shove','breath','lowKick'],
@@ -1990,7 +2124,7 @@ const ENEMY_ROSTER = [
   {
     id:'phantom', name:'Фантом Блю', role:'Trickster', portrait:ART.portraits+'phantom.webp',
     trait:'Мираж', traitDesc:'Первый входящий удар каждого раунда слабее на 20%; три монеты заряжают Ва-банк.',
-    hp:126, guard:60, focusStart:4, focusMax:6, power:1.15, aiAccuracy:.87, maxNudges:2, holdChance:.48, guardRegen:6, reward:8,
+    hp:130, guard:62, focusStart:4, focusMax:6, power:1.17, aiAccuracy:.89, maxNudges:2, holdChance:.50, guardRegen:6, reward:8,
     reels:[
       ['jab','hook','joker','block','dodge','focus','coin','skull','coin','joker','lowKick','breath'],
       ['jab','joker','hook','block','parry','focus','coin','skull','adrenaline','joker','grab','breath'],
@@ -2000,7 +2134,7 @@ const ENEMY_ROSTER = [
   {
     id:'boss', name:'Крупье Ноль', role:'Boss', portrait:ART.portraits+'boss.webp',
     trait:'Преимущество дома', traitDesc:'На 60% HP меняет фазу и получает +20 гварда.',
-    hp:152, guard:68, focusStart:4, focusMax:6, power:1.14, aiAccuracy:.94, maxNudges:2, holdChance:.58, guardRegen:7, reward:12,
+    hp:142, guard:62, focusStart:4, focusMax:6, power:1.10, aiAccuracy:.90, maxNudges:2, holdChance:.54, guardRegen:7, reward:12,
     reels:[
       ['jab','hook','block','block','dodge','focus','lowKick','joker','coin','skull','grab','breath'],
       ['jab','hook','uppercut','block','parry','focus','lowKick','joker','coin','skull','adrenaline','breath'],
@@ -2367,6 +2501,7 @@ class ReelView {
         image.className = 'ic-img';
         image.alt = '';
         image.draggable = false;
+        cell.setAttribute('aria-hidden', 'true');
         cell.appendChild(image);
         this.stripEl.appendChild(cell);
         this.liteCells.push({ cell:cell, image:image });
@@ -2380,11 +2515,18 @@ class ReelView {
       for (let i = 0; i < this.len; i++) {
         const s = SYMBOLS[this.strip[i]];
         html += s
-          ? `<div class="cell sym-${s.family}" role="img" aria-label="${s.name}: ${s.desc}" title="${s.name}: ${s.desc}"><img class="ic-img" src="${s.asset}" alt="" draggable="false"></div>`
-          : '<div class="cell sym-none"><span class="ic">⬜</span></div>';
+          ? `<div class="cell sym-${s.family}" aria-hidden="true" title="${s.name}: ${s.desc}"><img class="ic-img" src="${s.asset}" alt="" draggable="false"></div>`
+          : '<div class="cell sym-none" aria-hidden="true"><span class="ic">⬜</span></div>';
       }
     }
     this.stripEl.innerHTML = html;
+  }
+  updateAccessibleLine(centerIdx) {
+    const top = SYMBOLS[this.strip[(centerIdx - 1 + this.len) % this.len]] || SYMBOLS.jab;
+    const center = SYMBOLS[this.strip[centerIdx]] || SYMBOLS.jab;
+    const bottom = SYMBOLS[this.strip[(centerIdx + 1) % this.len]] || SYMBOLS.jab;
+    this.stripEl.setAttribute('role', 'img');
+    this.stripEl.setAttribute('aria-label', `Сверху ${top.name}. На линии ${center.name}. Снизу ${bottom.name}.`);
   }
   renderLite(centerIdx) {
     if (this.renderedCenter === centerIdx) return;
@@ -2394,16 +2536,16 @@ class ReelView {
       const symbol = SYMBOLS[this.strip[index]] || SYMBOLS.jab;
       const entry = this.liteCells[slot];
       entry.cell.className = `cell sym-${symbol.family}`;
-      entry.cell.setAttribute('role', 'img');
-      entry.cell.setAttribute('aria-label', `${symbol.name}: ${symbol.desc}`);
       entry.cell.title = `${symbol.name}: ${symbol.desc}`;
       if (entry.image.getAttribute('src') !== symbol.asset) entry.image.src = symbol.asset;
     }
+    this.updateAccessibleLine(centerIdx);
   }
   // centerIdx — индекс символа, который должен встать в центральную ячейку
   setInstant(centerIdx) {
     this.centerIdx = centerIdx;
     this.offset = centerIdx;
+    this.updateAccessibleLine(centerIdx);
     this.apply(0);
   }
   apply(blur) {
@@ -2472,6 +2614,7 @@ class ReelView {
         this.raf = null;
         this.offset = targetIdx;
         this.centerIdx = targetIdx;
+        this.updateAccessibleLine(targetIdx);
         this.apply(0);
         this.spinning = false;
         onDone && onDone();
@@ -2494,7 +2637,7 @@ class ReelView {
       if (t >= 1) {
         MotionFrame.cancel(this.raf);
         this.raf = null;
-        this.offset = targetIdx; this.centerIdx = targetIdx; this.apply(0); onDone && onDone();
+        this.offset = targetIdx; this.centerIdx = targetIdx; this.updateAccessibleLine(targetIdx); this.apply(0); onDone && onDone();
       }
     };
     this.raf = MotionFrame.add(step);
@@ -3089,6 +3232,7 @@ class Game {
     this.enemyPhaseTwo = false;
     this.phantomVeil = this.enemyChar.id === 'phantom';
     this.playerNudgedThisRound = false;
+    this.playerNudgesThisRound = 0;
     this.controlTaxThisLine = { player:false, enemy:false };
     this.rewardRerolls = 0;
     this.campHealUsed = false;
@@ -3283,12 +3427,20 @@ class Game {
     return fighter.statuses.some(status => status.id === 'stun' || status.id === 'knockdown');
   }
 
+  getNudgeLimit() { return this.stance === 'technique' ? 2 : 1; }
+  getHoldLimit() { return this.stance === 'technique' ? 2 : 1; }
+
   doNudge(reelIdx, direction) {
     if (this.phase !== 'correction' || this.gameOver || reelIdx === null) return;
     if (this.isControlled(this.player)) {
       this.addEvent('system', '⚡ Контроль: коррекция недоступна в этом раунде');
       this.flashChip();
       TelegramBridge.notification('warning');
+      return;
+    }
+    if (this.playerNudgesThisRound >= this.getNudgeLimit()) {
+      this.addEvent('system', '❌ Лимит нуджей: в Технике доступно два, в других стойках один');
+      this.flashChip();
       return;
     }
     const nudgeCost = this.playerNudgedThisRound ? 2 : this.gearStats.nudgeCost;
@@ -3310,6 +3462,7 @@ class Game {
     vis.bottom = strip[(newIdx+1)%len];
     this.player.focus -= nudgeCost;
     this.playerNudgedThisRound = true;
+    this.playerNudgesThisRound++;
     this.stats.nudges++;
     this.stats.focusSpentNudge += nudgeCost;
     if (this.currentRoundDecision) this.currentRoundDecision.nudges++;
@@ -3329,6 +3482,11 @@ class Game {
       return;
     }
     const wasHeld = this.holds[reelIdx];
+    if (!wasHeld && this.holds.filter(Boolean).length >= this.getHoldLimit()) {
+      this.addEvent('system', '❌ Лимит холдов: в Технике доступно два, в других стойках один');
+      this.flashChip();
+      return;
+    }
     if (!wasHeld && this.player.focus < 1) { this.addEvent('system', '❌ Нужен 1 Фокус для холда'); this.flashChip(); return; }
     this.holds[reelIdx] = !wasHeld;
     if (!wasHeld) {
@@ -3533,6 +3691,34 @@ class Game {
     if (this.autoSpin) this.scheduleAutoAction(320);
   }
 
+  applyAutoStance() {
+    const desired = this.player.hp / this.player.maxHp < .35 ? 'defense' : 'technique';
+    if (this.stance === desired) return;
+    this.stance = desired;
+    this.stanceMult = STANCES[desired].out;
+    this.addEvent('system', desired === 'defense' ? '🤖 Автобой: Оборона' : '🤖 Автобой: Техника');
+    this.render();
+  }
+
+  autoCorrect() {
+    if (this.phase !== 'correction' || this.gameOver) return false;
+    if (!this.isControlled(this.player) && !this.playerNudgedThisRound) {
+      const line = this.getActiveLine(this.playerVisible);
+      const forecast = this.forecastExchange(line);
+      const best = forecast.danger >= forecast.dealt ? this.bestLegalNudgeForecast(line, forecast) : null;
+      if (best) {
+        this.doNudge(best.reel - 1, best.direction);
+        this.addEvent('special', `🤖 Автобой улучшил прогноз на ${best.improvement}`);
+        return true;
+      }
+    }
+    if (this.player.ultimate >= this.player.maxUltimate && !this.ultimateActive) {
+      const forecast = this.forecastExchange(this.getActiveLine(this.playerVisible));
+      if (forecast.dealt > 0) this.activateUltimate();
+    }
+    return false;
+  }
+
   scheduleAutoAction(delay) {
     clearTimeout(this.autoSpinTimer);
     this.autoSpinTimer = null;
@@ -3543,10 +3729,13 @@ class Game {
       this.autoSpinTimer = null;
       if (!this.autoSpin || this.gameOver || !APP_ACTIVITY.active || runToken !== this.runToken) return;
       if (this.phase === 'prepare') {
-        if (this.player.ultimate >= this.player.maxUltimate && !this.ultimateActive) this.activateUltimate();
+        this.applyAutoStance();
         this.doSpin();
       }
-      else if (this.phase === 'correction') this.resolve();
+      else if (this.phase === 'correction') {
+        if (this.autoCorrect()) this.scheduleAutoAction(280);
+        else this.resolve();
+      }
     }, Math.max(0, Number(delay) || 0));
   }
 
@@ -3577,7 +3766,7 @@ class Game {
     return { name:'', mult:1, type:'none' };
   }
 
-  calcDamage(sym, interaction, combo, isOpen, side) {
+  calcDamage(sym, interaction, combo, isOpen, side, options) {
     if (!sym || sym.baseDamage === 0) return 0;
     if (interaction.passive) return 0;
     let raw = sym.baseDamage;
@@ -3594,7 +3783,7 @@ class Game {
       raw *= 1 + this.gearStats.damageBonus;
       if (sym.id === 'hook' || sym.id === 'uppercut') raw *= 1 + this.gearStats.heavyBonus;
       if (this.enemyChar.id === 'bastion' && target.guard >= target.maxGuard * .52 && sym.family === 'strike') raw *= .85;
-      if (this.enemyChar.id === 'phantom' && this.phantomVeil) raw *= .80;
+      if (this.enemyChar.id === 'phantom' && this.phantomVeil && !(options && options.ignorePhantomVeil)) raw *= .80;
     } else {
       raw *= source.powerMult;
       raw *= STANCES[this.stance].incoming;
@@ -3626,6 +3815,7 @@ class Game {
 
   bestLegalNudgeForecast(playerLine, baseForecast) {
     if (this.isControlled(this.player)) return null;
+    if (this.playerNudgesThisRound >= this.getNudgeLimit()) return null;
     const cost = this.playerNudgedThisRound ? 2 : this.gearStats.nudgeCost;
     if (this.player.focus < cost) return null;
     const baseNet = baseForecast.dealt - baseForecast.danger;
@@ -3719,8 +3909,11 @@ class Game {
     }
     if (this.enemyVaBank) enemyCombo = Object.assign({}, enemyCombo, { mult:enemyCombo.mult * 1.3 });
 
-    let dealt = 0;
+    let dealt = enemySkulls * 5;
     let danger = playerSkulls * 5;
+    let playerGuard = this.player.guard;
+    let enemyGuard = this.enemy.guard;
+    let phantomVeilAvailable = this.enemyChar.id === 'phantom' && this.phantomVeil;
     const matchups = [];
     for (let slot = 0; slot < 3; slot++) {
       const playerBase = SYMBOLS[playerLine[slot]];
@@ -3736,8 +3929,18 @@ class Game {
       const enemyWasDodged = playerAct.id === 'dodge' && (enemyAct.family === 'strike' || enemyAct.family === 'control');
       if (playerWasDodged) playerInteraction = { mult:0, passive:true, note:'Уклон врага' };
       if (enemyWasDodged) enemyInteraction = { mult:0, passive:true, note:'Твой уклон' };
-      const playerDamage = this.calcDamage(playerAct, playerInteraction, playerCombo, this.hasStatus(this.enemy, 'open'), 'player');
-      const enemyDamage = this.calcDamage(enemyAct, enemyInteraction, enemyCombo, this.hasStatus(this.player, 'open'), 'enemy');
+      const playerRawDamage = this.calcDamage(
+        playerAct, playerInteraction, playerCombo, this.hasStatus(this.enemy, 'open'), 'player',
+        { ignorePhantomVeil:!phantomVeilAvailable }
+      );
+      if (playerRawDamage > 0 && phantomVeilAvailable) phantomVeilAvailable = false;
+      const enemyRawDamage = this.calcDamage(enemyAct, enemyInteraction, enemyCombo, this.hasStatus(this.player, 'open'), 'enemy');
+      const playerAbsorbed = playerAct.ignoresBlock ? 0 : Math.min(enemyGuard, Math.round(playerRawDamage * this.enemy.guardAbsorption));
+      const enemyAbsorbed = enemyAct.ignoresBlock ? 0 : Math.min(playerGuard, Math.round(enemyRawDamage * this.player.guardAbsorption));
+      const playerDamage = Math.max(0, playerRawDamage - playerAbsorbed);
+      const enemyDamage = Math.max(0, enemyRawDamage - enemyAbsorbed);
+      enemyGuard = Math.max(0, enemyGuard - playerAbsorbed - (playerRawDamage > 0 ? (playerAct.guardDamage || 0) : 0));
+      playerGuard = Math.max(0, playerGuard - enemyAbsorbed - (enemyRawDamage > 0 ? (enemyAct.guardDamage || 0) : 0));
       dealt += playerDamage;
       danger += enemyDamage;
 
@@ -3816,6 +4019,7 @@ class Game {
     } else {
       this.el.tacticalAdvice.innerHTML = '<b>Линия читается выгодно.</b> Нудж меняет центр; Холд сохранит символ только на следующий SPIN.';
     }
+    panel.setAttribute('aria-label', `Прогноз столкновения. ${this.el.tacticalScore.textContent}. ${this.el.tacticalAdvice.textContent}`);
     panel.hidden = false;
   }
 
@@ -4073,6 +4277,7 @@ class Game {
       f.statuses = next;
     });
     this.playerNudgedThisRound = false;
+    this.playerNudgesThisRound = 0;
     this.phantomVeil = this.enemyChar.id === 'phantom';
     this.roundDamage = { dealt:0, taken:0 };
     this.enemyVaBankActive = false;
@@ -4147,30 +4352,70 @@ class Game {
 
   scoreEnemyLine(line) {
     let score = 0;
-    const combo = this.evaluateCombo(line);
+    let combo = this.evaluateCombo(line);
+    const playerLine = this.getActiveLine(this.playerVisible);
+    const skulls = line.filter(function(id) { return id === 'skull'; }).length;
+    if (skulls) {
+      const selfDamage = skulls * 5;
+      const skullMult = [1, 1.35, 1.70, 2][Math.min(3, skulls)];
+      combo = Object.assign({}, combo, { mult:combo.mult * skullMult });
+      score -= selfDamage * 1.25;
+      if (selfDamage >= this.enemy.hp) score -= 160;
+    }
+    if (this.enemy.ultimate >= this.enemy.maxUltimate) {
+      combo = Object.assign({}, combo, { mult:combo.mult * 1.65 });
+    }
+    if (this.enemyVaBank) combo = Object.assign({}, combo, { mult:combo.mult * 1.3 });
+
+    let projectedGuard = this.player.guard;
+    let projectedHp = this.player.hp;
+    let lethalSeen = false;
     for (let i = 0; i < 3; i++) {
       let sym = SYMBOLS[line[i]];
-      const targetSym = SYMBOLS[this.playerVisible[i].center];
+      let targetSym = SYMBOLS[playerLine[i]];
       if (!sym || !targetSym) continue;
       sym = this.resolveJoker(sym, line, i, 'enemy');
+      targetSym = this.resolveJoker(targetSym, playerLine, i, 'player');
       const familyMap = INTERACTIONS[sym.family];
-      const interaction = familyMap && familyMap[targetSym.family];
-      score += this.calcDamage(sym, interaction || { mult:1 }, combo, false, 'enemy');
-      score += (sym.guardDamage || 0) * .35;
-      if (sym.effects && sym.effects.speedDown) score += 2.5;
-      if (sym.effects && (sym.effects.stun || sym.effects.knockdown)) score += 7;
-      if (sym.id === 'block' && targetSym.family === 'strike') score += 8;
-      if (sym.id === 'parry' && targetSym.family === 'strike') score += 11;
-      if (sym.id === 'dodge' && (targetSym.family === 'strike' || targetSym.family === 'control')) score += 12;
-      if (sym.effects) {
-        score += (sym.effects.heal || 0) * .6;
-        score += (sym.effects.guardRestore || 0) * .25;
-        score += (sym.effects.focusGain || 0) * 2;
-        score += (sym.effects.ultCharge || 0) * .12;
+      let interaction = (familyMap && familyMap[targetSym.family]) || { mult:1 };
+      const dodged = targetSym.id === 'dodge' && (sym.family === 'strike' || sym.family === 'control');
+      if (dodged) interaction = { mult:0, passive:true };
+      const usesOpen = interaction.mult !== 0 && this.hasStatus(this.player, 'open');
+      const rawDamage = this.calcDamage(sym, interaction, combo, usesOpen, 'enemy');
+      let absorbed = 0;
+      if (rawDamage > 0 && !sym.ignoresBlock && projectedGuard > 0) {
+        absorbed = Math.min(projectedGuard, Math.round(rawDamage * this.player.guardAbsorption));
+        projectedGuard -= absorbed;
       }
-      if (sym.id === 'coin') score += 2;
+      const hpDamage = Math.max(0, rawDamage - absorbed);
+      projectedHp = Math.max(0, projectedHp - hpDamage);
+      score += hpDamage * 1.45 + absorbed * .55;
+      if (rawDamage > 0 && sym.guardDamage) {
+        const guardDamage = Math.min(projectedGuard, sym.guardDamage);
+        projectedGuard -= guardDamage;
+        score += guardDamage * .55;
+      }
+      if (projectedHp <= 0 && !lethalSeen) {
+        score += 120 - i * 4;
+        lethalSeen = true;
+      }
+      if (sym.effects && sym.effects.speedDown) score += 2.5;
+      if (sym.effects && (sym.effects.stun || sym.effects.knockdown)) {
+        score += this.hasStatus(this.player, 'resolve') ? 2 : 6;
+      }
+      const incomingThreat = targetSym.baseDamage || 0;
+      if (sym.id === 'block' && targetSym.family === 'strike') score += 2 + incomingThreat * .45;
+      if (sym.id === 'parry' && targetSym.family === 'strike') score += 4 + incomingThreat * .55;
+      if (sym.id === 'dodge' && (targetSym.family === 'strike' || targetSym.family === 'control')) score += 5 + incomingThreat * .65;
+      if (sym.effects) {
+        score += Math.min(sym.effects.heal || 0, this.enemy.maxHp - this.enemy.hp) * .8;
+        score += Math.min(sym.effects.guardRestore || 0, this.enemy.maxGuard - this.enemy.guard) * .35;
+        score += Math.min(sym.effects.focusGain || 0, this.enemy.maxFocus - this.enemy.focus) * 1.6;
+        score += Math.min(sym.effects.ultCharge || 0, this.enemy.maxUltimate - this.enemy.ultimate) * .12;
+      }
+      if (sym.id === 'coin') score += this.enemyChar.id === 'phantom' && this.enemyCoinCharge === 2 ? 5 : 1.5;
     }
-    score += 8 * (combo.mult - 1);
+    score += 6 * (combo.mult - 1);
     return score;
   }
 
@@ -4723,6 +4968,7 @@ class Game {
     const isCorr = this.phase === 'correction' && !this.gameOver;
     const isControlled = this.isControlled(this.player);
     const nudgeCost = this.playerNudgedThisRound ? 2 : this.gearStats.nudgeCost;
+    const nudgeLimitReached = this.playerNudgesThisRound >= this.getNudgeLimit();
     document.querySelectorAll('[data-action="select"]').forEach(b => {
       const r = +b.dataset.reel;
       b.classList.toggle('active', sel === r);
@@ -4731,7 +4977,7 @@ class Game {
     });
     const nudgeBtns = document.querySelectorAll('[data-action="nudgeUp"],[data-action="nudgeDown"]');
     nudgeBtns.forEach(b => {
-      b.disabled = !isCorr || isControlled || sel === null || this.player.focus < nudgeCost || this.holds[sel];
+      b.disabled = !isCorr || isControlled || nudgeLimitReached || sel === null || this.player.focus < nudgeCost || this.holds[sel];
       b.setAttribute('data-tip', `Нудж · ${nudgeCost} Фокуса`);
     });
     const holdBtn = document.querySelector('[data-action="hold"]');
@@ -4740,7 +4986,8 @@ class Game {
       holdBtn.textContent = held ? '⏸ Удержан' : '⏸ Холд';
       holdBtn.classList.toggle('active', !!held);
       holdBtn.setAttribute('aria-pressed', String(!!held));
-      holdBtn.disabled = !isCorr || isControlled || sel === null || (!held && this.player.focus < 1);
+      const holdLimitReached = this.holds.filter(Boolean).length >= this.getHoldLimit();
+      holdBtn.disabled = !isCorr || isControlled || sel === null || (!held && (this.player.focus < 1 || holdLimitReached));
     }
 
     const chip = document.getElementById('focusCostLabel');
@@ -5060,7 +5307,7 @@ class Game {
 
 // Небольшой read-only контракт для smoke-тестов и проверки баланса.
 window.__SPIN_FIGHTER_V2__ = {
-  version:'2.4.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
+  version:'2.5.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
   enemies:ENEMY_ROSTER, loot:LOOT_ITEMS, rarities:RARITIES,
   resultIntelligence:RESULT_IQ, runCheckpoint:RUN_CHECKPOINT,
   performance:{
@@ -5073,36 +5320,59 @@ window.__SPIN_FIGHTER_V2__ = {
 };
 
 // ─── СТАРТ ─────────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', () => {
-  Telemetry.init();
-  TelegramBridge.init();
-  Fx.init(document.getElementById('fxCanvas'));
-  const game = new Game();
-  window.game = game;
-  APP_ACTIVITY.subscribe(active => {
-    if (!active) {
-      clearTimeout(game.autoSpinTimer);
-      game.autoSpinTimer = null;
-      Sfx.suspend();
-    } else if (game.autoSpin && !game.gameOver) {
-      game.scheduleAutoAction(420);
-    }
-  });
-
-  document.getElementById('startBtn').addEventListener('click', () => game.enterFromIntro());
-  window.addEventListener('pagehide', () => game.flushRunCheckpoint());
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) game.flushRunCheckpoint();
-  });
-
-  window.addEventListener('resize', () => {
-    // Пересчёт высоты ячейки при смене брейкпоинта
-    [...game.pViews, ...game.eViews].forEach(v => {
-      const h = parseFloat(getComputedStyle(v.el).getPropertyValue('--cell')) || 30;
-      if (h !== v.cellH) { v.cellH = h; v.apply(0); }
+function bootGame() {
+  try {
+    Telemetry.init();
+    TelegramBridge.init();
+    Fx.init(document.getElementById('fxCanvas'));
+    const game = new Game();
+    window.game = game;
+    APP_ACTIVITY.subscribe(active => {
+      if (!active) {
+        clearTimeout(game.autoSpinTimer);
+        game.autoSpinTimer = null;
+        Sfx.suspend();
+      } else if (game.autoSpin && !game.gameOver) {
+        game.scheduleAutoAction(420);
+      }
     });
-  });
-});
+
+    document.getElementById('startBtn').addEventListener('click', () => game.enterFromIntro());
+    window.addEventListener('pagehide', () => game.flushRunCheckpoint());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) game.flushRunCheckpoint();
+    });
+
+    window.addEventListener('resize', () => {
+      // Пересчёт высоты ячейки при смене брейкпоинта
+      [...game.pViews, ...game.eViews].forEach(v => {
+        const h = parseFloat(getComputedStyle(v.el).getPropertyValue('--cell')) || 30;
+        if (h !== v.cellH) { v.cellH = h; v.apply(0); }
+      });
+    });
+
+    const bootMs = Math.max(0, Date.now() - (Number(window.__spinBootStartedAt) || Date.now()));
+    let recoveredBootError = '';
+    try {
+      recoveredBootError = String(window.sessionStorage.getItem('spin-fighter:boot:last') || '').split('|')[0].slice(0, 24);
+      if (recoveredBootError) window.sessionStorage.removeItem('spin-fighter:boot:last');
+    } catch (_) {}
+    if (typeof window.__spinMarkReady === 'function') window.__spinMarkReady();
+    Telemetry.track('game_ready', {
+      build:'2.5.0', boot_ms:bootMs,
+      recovered_boot:Boolean(recoveredBootError), boot_error:recoveredBootError
+    });
+  } catch (error) {
+    window.__spinBootError = 'init';
+    if (typeof window.__spinBootFail === 'function') window.__spinBootFail();
+    if (window.console && typeof window.console.error === 'function') window.console.error('Spin Fighter boot failed', error);
+  }
+}
+
+// The nomodule bundle is loaded through SystemJS and can finish after
+// DOMContentLoaded on a slow Telegram Android WebView.
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootGame, { once:true });
+else bootGame();
 
 })();
 </script>

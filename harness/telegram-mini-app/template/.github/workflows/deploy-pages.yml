@@ -30,6 +30,9 @@ jobs:
       - name: Verify source contract
         run: node scripts/verify-source.mjs
 
+      - name: Verify resilient boot watchdog
+        run: node scripts/test-boot.mjs
+
       - name: Verify performance scheduler
         run: node scripts/test-performance.mjs
 

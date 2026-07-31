@@ -96,6 +96,7 @@ try {
   assert.ok(!existsSync(resolve(output, 'dist')), 'Generator copied a stale template dist artifact');
   assert.ok(existsSync(resolve(output, 'scripts/verify-source.mjs')), 'Source verifier was not generated');
   assert.ok(existsSync(resolve(output, 'scripts/verify-dist.mjs')), 'Dist verifier was not generated');
+  assert.ok(existsSync(resolve(output, 'scripts/test-boot.mjs')), 'Resilient boot test was not generated');
   assert.ok(existsSync(resolve(output, 'scripts/test-performance.mjs')), 'Performance scheduler test was not generated');
   assert.ok(existsSync(resolve(output, 'scripts/test-bridge.mjs')), 'Telegram bridge test was not generated');
   assert.ok(existsSync(resolve(output, 'src/performance.js')), 'Performance controller was not generated');
@@ -110,6 +111,7 @@ try {
   );
   const workflow = readFileSync(resolve(output, '.github/workflows/deploy-pages.yml'), 'utf8');
   assert.match(workflow, /node scripts\/verify-source\.mjs/, 'Pages workflow skips source verification');
+  assert.match(workflow, /node scripts\/test-boot\.mjs/, 'Pages workflow skips resilient boot verification');
   assert.match(workflow, /node scripts\/test-performance\.mjs/, 'Pages workflow skips performance verification');
   assert.match(workflow, /node scripts\/test-bridge\.mjs/, 'Pages workflow skips bridge lifecycle verification');
   assert.match(workflow, /npm run build/, 'Pages workflow skips the production build');
@@ -119,6 +121,7 @@ try {
 
   assertGeneratorSubstitutions(output);
   run(process.execPath, ['scripts/verify-source.mjs'], { cwd: output });
+  run(process.execPath, ['scripts/test-boot.mjs'], { cwd: output });
   run(process.execPath, ['scripts/test-performance.mjs'], { cwd: output });
   run(process.execPath, ['scripts/test-bridge.mjs'], { cwd: output });
 
@@ -127,10 +130,13 @@ try {
   const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
   assert.ok(packageJson.scripts && packageJson.scripts.build, 'Generated package.json needs a build script');
   assert.ok(packageJson.scripts['verify:source'], 'Generated package.json needs verify:source');
+  assert.ok(packageJson.scripts['verify:boot'], 'Generated package.json needs verify:boot');
   assert.ok(packageJson.scripts['verify:performance'], 'Generated package.json needs verify:performance');
   assert.ok(packageJson.scripts['verify:bridge'], 'Generated package.json needs verify:bridge');
   assert.ok(packageJson.scripts['verify:dist'], 'Generated package.json needs verify:dist');
   assert.ok(packageJson.scripts.verify, 'Generated package.json needs an end-to-end verify script');
+  assert.ok(packageJson.devDependencies && packageJson.devDependencies['@vitejs/plugin-legacy'], 'Generated package.json needs @vitejs/plugin-legacy');
+  assert.ok(packageJson.devDependencies && packageJson.devDependencies.terser, 'Generated package.json needs terser');
 
   const localBin = resolve(repositoryRoot, 'node_modules', '.bin');
   const buildEnvironment = {
@@ -146,6 +152,19 @@ try {
     );
     run('npm', ['run', 'build'], { cwd: output, env: buildEnvironment });
     run(process.execPath, ['scripts/verify-dist.mjs', 'dist'], { cwd: output });
+
+    const distHtml = readFileSync(resolve(output, 'dist/index.html'), 'utf8');
+    assert.match(distHtml, /id="telegramMiniAppBoot"/, 'Generated dist lost the resilient boot shell');
+    assert.match(
+      distHtml,
+      /<script\b(?=[^>]*\bnomodule\b)(?=[^>]*\bid="vite-legacy-polyfill")[^>]*>/i,
+      'Generated dist is missing the nomodule legacy polyfill'
+    );
+    assert.match(
+      distHtml,
+      /<script\b(?=[^>]*\bnomodule\b)(?=[^>]*\bid="vite-legacy-entry")[^>]*>/i,
+      'Generated dist is missing the nomodule legacy application entry'
+    );
 
     const budget = JSON.parse(readFileSync(resolve(output, 'performance-budget.json'), 'utf8'));
     const oversizedImage = resolve(output, 'dist', 'oversized-budget-test.png');

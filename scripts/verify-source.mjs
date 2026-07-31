@@ -17,12 +17,17 @@ function idsIn(section) {
   return [...section.matchAll(/\bid:'([^']+)'/g)].map(match => match[1]);
 }
 
-assert.match(source, /version:'2\.4\.0'/, 'v2.4.0 runtime contract is missing');
+assert.match(source, /version:'2\.5\.0'/, 'v2.5.0 runtime contract is missing');
+assert.match(source, /id="bootShell" role="status" aria-live="polite" data-build="2\.5\.0"/, 'Independent boot surface is missing');
+assert.match(source, /<script type="module">\s*\/\/ ═+\s*\/\/  SPIN FIGHTER:/, 'The game engine must be transformed by Vite');
+assert.match(source, /document\.readyState === 'loading'[\s\S]+DOMContentLoaded[\s\S]+else bootGame\(\)/, 'Late legacy bundles must boot after DOMContentLoaded');
+assert.match(source, /recovered_boot:Boolean\(recoveredBootError\)/, 'Recovered boot failures must reach local telemetry');
 assert.ok(!source.includes('?.'), 'Optional chaining can break older Telegram Android WebViews');
 assert.ok(!source.includes('??'), 'Nullish coalescing can break older Telegram Android WebViews');
 assert.ok(!source.includes("call('requestFullscreen')"), 'The Mini App must stay in Telegram standard view');
 assert.ok(!source.includes("call('lockOrientation')"), 'The Mini App must not lock orientation in standard view');
 assert.match(source, /id="demoOfferCard"/, 'The AdCombo demo placement is missing');
+assert.ok(source.indexOf('id="restartBtn"') < source.indexOf('id="demoOfferCard"'), 'Game progression CTA must precede the demo offer');
 assert.match(source, /--app-viewport-height/, 'Telegram viewport height synchronization is missing');
 assert.match(source, /viewportStableHeight/, 'Stable Telegram viewport height must avoid resize churn');
 assert.match(source, /event\.isStateStable === false/, 'Unstable Telegram viewport events must not reallocate the scene');
@@ -32,6 +37,7 @@ assert.match(source, /id="salvageLootBtn"/, 'Loot salvage fallback is missing');
 assert.match(source, /hp:92, guard:36[^\n]+power:\.98, aiAccuracy:\.58/, 'First-fight balance guardrail is missing');
 assert.match(source, /id="autoSpinToggle"/, 'Autospin control is missing');
 assert.match(source, /id="tacticalPanel"/, 'Collision forecast panel is missing');
+assert.match(source, /id="tacticalPanel" role="status"[^>]+aria-atomic="true"/, 'Collision forecast needs one consolidated live announcement');
 assert.match(source, /forecastExchange\(playerLine\)/, 'Side-effect-free collision forecast is missing');
 assert.match(source, /renderTacticalForecast\(\)/, 'Collision forecast renderer is missing');
 assert.match(source, /guide-catalog/, 'The full symbol catalog must stay collapsed on first view');
@@ -47,6 +53,7 @@ assert.match(source, /const interactive = target && target\.closest/, 'Result ke
 assert.ok(existsSync(resolve(root, 'public/run-checkpoint.js')), 'Run checkpoint module is missing');
 assert.match(source, /src="\.\/run-checkpoint\.js"/, 'Run checkpoint module is not loaded');
 assert.ok(source.indexOf('src="./run-checkpoint.js"') < source.indexOf("const RUN_CHECKPOINT ="), 'Checkpoint module must load before the game engine');
+assert.ok(source.indexOf('window.__spinTelegramReady = true') < source.indexOf('src="./runtime-config.js"'), 'Telegram ready guard must run before nonessential support scripts');
 assert.match(source, /id="introOverlay" role="dialog" aria-modal="true"/, 'Intro screen needs modal dialog semantics');
 assert.match(source, /id="resetRunOverlay" aria-hidden="true"/, 'Saved-run reset confirmation is missing');
 assert.match(source, /RUN_CHECKPOINT_KEY \+ \(\/\^\\d\{1,20\}\$\//, 'Run checkpoint must be scoped to the Telegram user');
@@ -69,10 +76,17 @@ assert.match(source, /this\.app\.onEvent\('deactivated'/, 'Telegram deactivation
 assert.match(source, /Sfx\.suspend\(\)/, 'Inactive Mini App must suspend Web Audio');
 assert.match(source, /if \(!APP_ACTIVITY\.active \|\| !this\.enabled \|\| !this\.ctx\) return;/, 'Sound generation must stop for an inactive Mini App');
 assert.match(source, /if \(!this\.autoSpin \|\| this\.gameOver \|\| !APP_ACTIVITY\.active \|\| \(guide && guide\.classList\.contains\('show'\)\)\) return;/, 'Autospin must not schedule work while the Mini App is inactive or the guide is open');
-assert.match(source, /if \(this\.player\.ultimate >= this\.player\.maxUltimate && !this\.ultimateActive\) this\.activateUltimate\(\);/, 'Autospin must use a ready ultimate before spinning');
+assert.match(source, /applyAutoStance\(\)/, 'Autospin must choose a survivable stance');
+assert.match(source, /autoCorrect\(\)/, 'Autospin must correct an obviously weak line');
+assert.match(source, /if \(forecast\.dealt > 0\) this\.activateUltimate\(\);/, 'Autospin must only arm a ready ultimate after seeing a useful line');
+assert.match(source, /getNudgeLimit\(\) \{ return this\.stance === 'technique' \? 2 : 1; \}/, 'Technique must own the second nudge');
+assert.match(source, /getHoldLimit\(\) \{ return this\.stance === 'technique' \? 2 : 1; \}/, 'Technique must own the second hold');
 assert.match(source, /for \(let rep = 0; rep < 2; rep\+\+\)/, 'Reel DOM must stay at two seamless copies');
 assert.match(source, /const MotionFrame =/, 'Shared reel animation scheduler is missing');
 assert.match(source, /slot < 5/, 'Mobile reel window must stay at five cells');
+assert.match(source, /\.stance-row \{\s*display:grid; grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/, 'Compact stance controls must use a bounded five-column grid');
+assert.match(source, /\.reel-control-row \{\s*display:grid; grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/, 'Compact reel controls must use a bounded six-column grid');
+assert.match(source, /updateAccessibleLine\(centerIdx\)/, 'Each reel must announce one consolidated visible line');
 
 const symbolSection = between('const SYMBOLS = {', 'const FAM_COLOR');
 const symbolIds = [...symbolSection.matchAll(/^\s{2}([A-Za-z][A-Za-z0-9]*):\s*\{/gm)].map(match => match[1]);

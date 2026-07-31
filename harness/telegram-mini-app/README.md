@@ -20,6 +20,7 @@ node harness/telegram-mini-app/create.mjs ./my-mini-app \
 - принимает username бота с `@` или без него, но не записывает Bot Token;
 - отказывается работать с файлом, ссылкой или непустой папкой назначения;
 - собирает проект во временной папке и переносит его в назначение только после успешной проверки токенов;
+- добавляет независимый ES5 boot shell и Vite legacy-сборку для старых Chromium WebView;
 - использует только встроенные модули Node.js.
 
 Справка:
@@ -38,7 +39,7 @@ npm run dev
 npm run verify
 ```
 
-`npm run verify` теперь проверяет не только сборку и GitHub Pages paths, но и performance-контракт: lifecycle-паузы, общий frame scheduler, Telegram Android performance class, reduced motion, literal `<img>` в HTML и лимиты production-артефакта. Поведенческий тест эмулирует поток viewport-событий и цепочку `deactivated → zero frames/timers → activated`.
+`npm run verify` проверяет сборку, GitHub Pages paths и resilient boot: независимый ES5 watchdog, feedback через 3 секунды, alert/Retry через 8 секунд, ready/fail signals и наличие `nomodule` legacy entry в production. Также проверяется performance-контракт: lifecycle-паузы, общий frame scheduler, Telegram Android performance class, reduced motion, literal `<img>` в HTML и лимиты production-артефакта. Поведенческий тест эмулирует поток viewport-событий и цепочку `deactivated → zero frames/timers → activated`.
 
 ## Производительность и нагрев
 
@@ -56,7 +57,9 @@ npm run verify
 - позволяет включить пользовательский battery saver через `setMode('low')` без перезагрузки;
 - предоставляет `yieldToMain()` с `scheduler.yield()` и fallback для старых WebView.
 
-Официальный versioned Telegram bridge подключён в `<head>` раньше application module, но с `defer`: медленный Telegram CDN не блокирует разбор и показ HTML-shell. Readiness promise ждёт `load/error` не дольше 2.5 секунды и затем fail-open; если SDK догрузится позже, отдельный load-сигнал автоматически переподключит bridge. После готовности essential HTML bridge сразу вызывает `Telegram.WebApp.ready()`; картинки, аналитика и продуктовые API этот вызов не задерживают.
+Независимый boot shell находится прямо в `index.html`, виден до загрузки application CSS/JS и остаётся работоспособным при parse/network error основного бандла. Через 3 секунды он показывает slow-start feedback, через 8 — alert и Retry. Официальный versioned Telegram bridge подключён в `<head>` раньше application module, но с `defer`: медленный Telegram CDN не блокирует разбор и показ HTML-shell. Readiness promise ждёт `load/error` не дольше 2.5 секунды и затем fail-open; если SDK догрузится позже, отдельный load-сигнал автоматически переподключит bridge. После готовности essential HTML bridge сразу вызывает `Telegram.WebApp.ready()`; картинки, аналитика и продуктовые API этот вызов не задерживают.
+
+Production-сборка использует официальный `@vitejs/plugin-legacy`: modern module дополняется `nomodule` polyfill и application entry для Chromium 49-era WebView. `Chrome >= 49` — это версия движка, а не обещание поддержки любой версии Android по номеру ОС. Реальный минимальный Telegram Android/WebView всё равно фиксируйте устройственным smoke-тестом.
 
 Для визуального цикла используйте общий scheduler, а не `setInterval`:
 
@@ -188,6 +191,7 @@ Telegram WebView
 ## Финальный чеклист
 
 - [ ] `npm run verify` проходит с чистой production-сборкой.
+- [ ] В production artifact есть boot shell, legacy polyfill и `nomodule` application entry; fault-injection показывает slow-state через 3 секунды и Retry через 8.
 - [ ] GitHub Pages deployment зелёный, live URL отвечает `200`.
 - [ ] BotFather содержит актуальный HTTPS URL и short name.
 - [ ] Main Mini App и menu button открывают нужную версию.

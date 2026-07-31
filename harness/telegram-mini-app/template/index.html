@@ -6,6 +6,98 @@
     <meta name="theme-color" content="#090d18">
     <meta name="color-scheme" content="dark light">
     <meta name="description" content="Reusable Telegram Mini App harness for __APP_NAME__">
+    <style id="telegramMiniAppBootStyles">
+      .telegram-mini-app-boot {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 10000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        padding: 24px;
+        color: #f4f7ff;
+        background: #090d18;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        text-align: center;
+        transition: opacity 180ms ease, visibility 180ms ease;
+      }
+
+      .telegram-mini-app-boot-card {
+        width: 100%;
+        max-width: 360px;
+      }
+
+      .telegram-mini-app-boot-title {
+        font-size: 24px;
+        font-weight: 800;
+        line-height: 1.15;
+      }
+
+      .telegram-mini-app-boot-spinner {
+        width: 30px;
+        height: 30px;
+        margin: 22px auto 14px;
+        border: 2px solid rgba(108, 124, 255, 0.22);
+        border-top-color: #8b97ff;
+        border-radius: 50%;
+        animation: telegramMiniAppBootSpin 900ms linear infinite;
+      }
+
+      .telegram-mini-app-boot-message,
+      .telegram-mini-app-boot-help {
+        color: #9ca8c2;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      .telegram-mini-app-boot-help,
+      .telegram-mini-app-boot-retry {
+        display: none;
+      }
+
+      .telegram-mini-app-boot-help {
+        margin-top: 8px;
+      }
+
+      .telegram-mini-app-boot-retry {
+        min-height: 44px;
+        margin: 18px auto 0;
+        padding: 8px 20px;
+        border: 0;
+        border-radius: 12px;
+        color: #ffffff;
+        background: #6c7cff;
+        font: 800 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        cursor: pointer;
+      }
+
+      .telegram-mini-app-boot.is-failed .telegram-mini-app-boot-spinner {
+        display: none;
+      }
+
+      .telegram-mini-app-boot.is-failed .telegram-mini-app-boot-help,
+      .telegram-mini-app-boot.is-failed .telegram-mini-app-boot-retry {
+        display: block;
+      }
+
+      .telegram-mini-app-boot.is-ready {
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      @keyframes telegramMiniAppBootSpin {
+        to { transform: rotate(360deg); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .telegram-mini-app-boot-spinner { animation-duration: 1800ms; }
+      }
+    </style>
     <script>
       (function (global) {
         var settled = false;
@@ -37,6 +129,71 @@
     <title>__APP_NAME__</title>
   </head>
   <body>
+    <div class="telegram-mini-app-boot" id="telegramMiniAppBoot" role="status" aria-live="polite" aria-atomic="true">
+      <div class="telegram-mini-app-boot-card">
+        <div class="telegram-mini-app-boot-title">__APP_NAME__</div>
+        <div class="telegram-mini-app-boot-spinner" aria-hidden="true"></div>
+        <div class="telegram-mini-app-boot-message" id="telegramMiniAppBootMessage">Starting the Mini App…</div>
+        <div class="telegram-mini-app-boot-help" id="telegramMiniAppBootHelp">
+          Retry the launch. If this keeps happening, update Telegram and Android System WebView.
+        </div>
+        <button class="telegram-mini-app-boot-retry" id="telegramMiniAppBootRetry" type="button">Retry</button>
+      </div>
+    </div>
+    <script>
+      // Telegram Mini App resilient boot watchdog: ES5 only.
+      (function (global) {
+        var shell = document.getElementById('telegramMiniAppBoot');
+        var message = document.getElementById('telegramMiniAppBootMessage');
+        var retry = document.getElementById('telegramMiniAppBootRetry');
+        global.TelegramMiniAppBootStartedAt = Date.now ? Date.now() : new Date().getTime();
+        global.TelegramMiniAppBootError = '';
+        global.TelegramMiniAppBootReadyState = false;
+
+        function rememberError(reason) {
+          if (!global.TelegramMiniAppBootReadyState && !global.TelegramMiniAppBootError) {
+            global.TelegramMiniAppBootError = reason || 'runtime';
+          }
+        }
+
+        global.TelegramMiniAppBootFail = function (reason) {
+          if (!shell || global.TelegramMiniAppBootReadyState) return;
+          rememberError(reason || 'timeout');
+          shell.className = 'telegram-mini-app-boot is-failed';
+          shell.setAttribute('role', 'alert');
+          shell.setAttribute('aria-live', 'assertive');
+          if (message) message.textContent = 'The Mini App could not start.';
+        };
+
+        global.TelegramMiniAppBootReady = function () {
+          global.TelegramMiniAppBootReadyState = true;
+          if (global.TelegramMiniAppBootSlowTimer) global.clearTimeout(global.TelegramMiniAppBootSlowTimer);
+          if (global.TelegramMiniAppBootTimer) global.clearTimeout(global.TelegramMiniAppBootTimer);
+          if (!shell) return;
+          shell.className = 'telegram-mini-app-boot is-ready';
+          shell.setAttribute('role', 'status');
+          shell.setAttribute('aria-live', 'polite');
+          shell.setAttribute('aria-hidden', 'true');
+          global.setTimeout(function () { shell.style.display = 'none'; }, 220);
+        };
+
+        if (retry) retry.onclick = function () { global.location.reload(); };
+        if (global.addEventListener) {
+          global.addEventListener('error', function (event) {
+            if (event && (event.filename || event.message)) rememberError('script');
+          });
+          global.addEventListener('unhandledrejection', function () { rememberError('promise'); });
+        }
+        global.TelegramMiniAppBootSlowTimer = global.setTimeout(function () {
+          if (!global.TelegramMiniAppBootReadyState && message) {
+            message.textContent = 'Startup is taking longer than usual…';
+          }
+        }, 3000);
+        global.TelegramMiniAppBootTimer = global.setTimeout(function () {
+          global.TelegramMiniAppBootFail(global.TelegramMiniAppBootError || 'timeout');
+        }, 8000);
+      })(window);
+    </script>
     <div id="app" class="app-shell">
       <header class="topbar">
         <div>

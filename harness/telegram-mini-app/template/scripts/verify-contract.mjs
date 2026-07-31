@@ -195,6 +195,75 @@ function assertRuntimeConfigAndStartApp(root, files, indexHtml) {
   }
 }
 
+function assertResilientBoot(root, indexHtml, sourceMode) {
+  const shellIndex = indexHtml.search(/id=['"]telegramMiniAppBoot['"]/i);
+  const appIndex = indexHtml.search(/id=['"]app['"]/i);
+  const marker = '// Telegram Mini App resilient boot watchdog: ES5 only.';
+  const markerIndex = indexHtml.indexOf(marker);
+
+  assert.ok(shellIndex >= 0, 'Independent resilient boot shell is missing');
+  assert.ok(appIndex >= 0 && shellIndex < appIndex, 'Boot shell must be parsed before the application shell');
+  assert.match(indexHtml, /id=['"]telegramMiniAppBoot['"][^>]+role=['"]status['"][^>]+aria-live=['"]polite['"]/i, 'Boot shell needs accessible status semantics');
+  assert.match(indexHtml, /\.telegram-mini-app-boot\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?top:\s*0;[\s\S]*?right:\s*0;[\s\S]*?bottom:\s*0;[\s\S]*?left:\s*0;/i, 'Boot shell needs old-WebView-safe fixed positioning');
+  assert.ok(markerIndex >= 0, 'Independent ES5 boot watchdog is missing');
+
+  const scriptStart = indexHtml.lastIndexOf('<script>', markerIndex);
+  const scriptEnd = indexHtml.indexOf('</script>', markerIndex);
+  assert.ok(scriptStart >= 0 && scriptEnd > markerIndex, 'Cannot isolate resilient boot watchdog');
+  const watchdog = indexHtml.slice(scriptStart + '<script>'.length, scriptEnd);
+  assert.doesNotMatch(
+    watchdog,
+    /\b(?:const|let|class|async|await)\b|=>|\.\.\.|\?\.|\?\?|`/,
+    'Boot watchdog must remain ES5-compatible'
+  );
+  assert.match(watchdog, /setTimeout\([\s\S]*?,\s*3000\)/, 'Boot watchdog needs three-second slow-start feedback');
+  assert.match(watchdog, /setTimeout\([\s\S]*?,\s*8000\)/, 'Boot watchdog needs an eight-second recovery state');
+  assert.match(watchdog, /TelegramMiniAppBootReady/, 'Boot watchdog must expose a safe ready signal');
+  assert.match(watchdog, /TelegramMiniAppBootFail/, 'Boot watchdog must expose a safe failure signal');
+  assert.match(watchdog, /location\.reload\(\)/, 'Boot retry must reload the document');
+
+  if (sourceMode) {
+    const mainPath = resolve(root, 'src', 'main.js');
+    assert.ok(existsSync(mainPath), 'src/main.js is missing');
+    const main = readFileSync(mainPath, 'utf8');
+    assert.match(main, /TelegramMiniAppBootReady/, 'Application entry must signal successful startup');
+    assert.match(main, /TelegramMiniAppBootFail/, 'Application entry must signal fatal startup failures');
+    assert.match(
+      main,
+      /document\.readyState === ['"]loading['"][\s\S]+DOMContentLoaded[\s\S]+else\s*\{\s*startApplication\(\)/,
+      'Application entry must start when a legacy bundle arrives after DOMContentLoaded'
+    );
+    return;
+  }
+
+  const polyfillTag = /<script\b(?=[^>]*\bnomodule\b)(?=[^>]*\bid=['"]vite-legacy-polyfill['"])[^>]*>/i.exec(indexHtml);
+  const legacyTag = /<script\b(?=[^>]*\bnomodule\b)(?=[^>]*\bid=['"]vite-legacy-entry['"])[^>]*>/i.exec(indexHtml);
+  assert.ok(polyfillTag, 'Production artifact is missing the nomodule legacy polyfill');
+  assert.ok(legacyTag, 'Production artifact is missing the nomodule legacy application entry');
+  assert.ok(shellIndex < legacyTag.index, 'Boot shell must exist before the legacy application entry executes');
+
+  const dataSource = /\bdata-src=['"]([^'"]+)['"]/i.exec(legacyTag[0]);
+  assert.ok(dataSource, 'Legacy application entry is missing its data-src');
+  const legacyPath = resolve(root, dataSource[1].split(/[?#]/)[0]);
+  assert.ok(isInside(root, legacyPath) && existsSync(legacyPath), 'Legacy application bundle referenced by data-src is missing');
+}
+
+function assertLegacyBuildConfig(root) {
+  const viteConfigPath = ['vite.config.mjs', 'vite.config.js'].map(name => resolve(root, name)).find(existsSync);
+  assert.ok(viteConfigPath, 'Vite config is missing');
+  const viteConfig = readFileSync(viteConfigPath, 'utf8');
+  assert.match(viteConfig, /from\s+['"]@vitejs\/plugin-legacy['"]/, 'Vite must use the official @vitejs/plugin-legacy package');
+  assert.match(viteConfig, /legacy\s*\(\s*\{/, 'Vite legacy plugin is not configured');
+  assert.match(viteConfig, /Chrome\s*>=\s*49/, 'Legacy build needs an explicit Chromium compatibility floor');
+
+  const packagePath = resolve(root, 'package.json');
+  assert.ok(existsSync(packagePath), 'package.json is missing');
+  const packageJson = JSON.parse(readFileSync(packagePath, 'utf8'));
+  const devDependencies = packageJson.devDependencies || {};
+  assert.ok(devDependencies['@vitejs/plugin-legacy'], 'package.json is missing @vitejs/plugin-legacy');
+  assert.ok(devDependencies.terser, 'package.json is missing terser for the legacy build');
+}
+
 function assertPerformanceContract(root, corpus, indexHtml, sourceMode) {
   if (sourceMode) {
     const modulePath = resolve(root, 'src', 'performance.js');
@@ -401,6 +470,7 @@ export function verifySource(rootDirectory) {
   assertPagesRelativeReferences(files, root, false);
   assertSafeAreaAndViewport(corpus, indexHtml);
   assertRuntimeConfigAndStartApp(root, files, indexHtml);
+  assertResilientBoot(root, indexHtml, true);
   assertPerformanceContract(root, corpus, indexHtml, true);
   readPerformanceBudget(root);
   assertManifest(root, false);
@@ -413,6 +483,7 @@ export function verifySource(rootDirectory) {
       'Vite base must be ./ for project Pages URLs'
     );
   }
+  assertLegacyBuildConfig(root);
 
   return { root, files: files.length };
 }
@@ -437,6 +508,7 @@ export function verifyDist(distDirectory) {
   assertPagesRelativeReferences(files, root, true);
   assertSafeAreaAndViewport(corpus, indexHtml);
   assertRuntimeConfigAndStartApp(root, files, indexHtml);
+  assertResilientBoot(root, indexHtml, false);
   assertPerformanceContract(root, corpus, indexHtml, false);
   assertManifest(root, true);
 

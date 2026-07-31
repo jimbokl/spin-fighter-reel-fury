@@ -19,6 +19,14 @@ npm run dev
 npm run verify
 ```
 
+## Resilient startup
+
+`index.html` содержит независимый ES5 boot shell: он рисуется до application module и не зависит от CSS/JS-бандла. Через 3 секунды shell сообщает о медленном запуске, а через 8 секунд показывает доступный alert и кнопку Retry. `src/main.js` безопасно снимает shell после готовности essential UI или переводит его в error-state при фатальной ошибке; поздний legacy entry запускается и после уже завершившегося `DOMContentLoaded`.
+
+Production-сборка использует официальный `@vitejs/plugin-legacy` с отдельными `nomodule` polyfill/application entry для Chromium 49-era WebView. Это не делает весь legacy bundle ES5: ES5 остаётся только маленький независимый watchdog. Удалённый versioned Telegram SDK сохраняет readiness timeout и fail-open режим, поэтому отсутствие SDK переводит приложение в browser preview, а поздняя загрузка SDK переподключает bridge.
+
+`npm run verify:boot` поведенчески проверяет таймеры 3/8 секунд, Retry, ready/fail signals и ES5-совместимость watchdog. `npm run verify:dist` дополнительно требует boot shell и оба `nomodule` entry в собранном Pages artifact.
+
 ## Performance harness
 
 `src/performance.js` автоматически выбирает `low`, `balanced` или `high`, учитывая Telegram Android `LOW/AVERAGE/HIGH`, reduced motion и возможности устройства. Он измеряет refresh rate, не оставляет 60 FPS target крутиться на 120 rAF/s и останавливает общий scheduler, когда Mini App скрыт или деактивирован. Versioned Telegram SDK загружается с `defer` в `<head>` и имеет fail-open readiness timeout, а bridge вызывает `ready()` сразу после essential UI. Текущее состояние доступно через:
