@@ -16,7 +16,7 @@ function idsIn(section) {
   return [...section.matchAll(/\bid:'([^']+)'/g)].map(match => match[1]);
 }
 
-assert.match(source, /version:'2\.1\.2'/, 'v2.1.2 runtime contract is missing');
+assert.match(source, /version:'2\.2\.0'/, 'v2.2.0 runtime contract is missing');
 assert.ok(!source.includes('?.'), 'Optional chaining can break older Telegram Android WebViews');
 assert.ok(!source.includes('??'), 'Nullish coalescing can break older Telegram Android WebViews');
 assert.ok(!source.includes("call('requestFullscreen')"), 'The Mini App must stay in Telegram standard view');
@@ -28,6 +28,12 @@ assert.match(source, /window\.location\.assign\(target\)/, 'Offer CTA needs a po
 assert.match(source, /id="salvageLootBtn"/, 'Loot salvage fallback is missing');
 assert.match(source, /hp:92, guard:36[^\n]+power:\.98, aiAccuracy:\.58/, 'First-fight balance guardrail is missing');
 assert.match(source, /id="autoSpinToggle"/, 'Autospin control is missing');
+assert.match(source, /id="tacticalPanel"/, 'Collision forecast panel is missing');
+assert.match(source, /forecastExchange\(playerLine\)/, 'Side-effect-free collision forecast is missing');
+assert.match(source, /renderTacticalForecast\(\)/, 'Collision forecast renderer is missing');
+assert.match(source, /guide-catalog/, 'The full symbol catalog must stay collapsed on first view');
+assert.match(source, /setGuideBackgroundInert\(true\)/, 'Guide must isolate background controls');
+assert.match(source, /completed && !this\.profile\.seenGuide/, 'Dismissed guide must not be persisted as completed');
 assert.ok(!source.includes('id="resolveBtn"'), 'Resolve must reuse the primary SPIN slot');
 assert.match(source, /const LITE_EFFECTS =/, 'Adaptive WebView effects mode is missing');
 assert.match(source, /for \(let rep = 0; rep < 2; rep\+\+\)/, 'Reel DOM must stay at two seamless copies');

@@ -26,7 +26,7 @@
 <link rel="manifest" href="./site.webmanifest">
 <style>
 /* ═══════════════════════════════════════════════════════════
-   SPIN FIGHTER: REEL FURY — v2.1 «Standard View»
+   SPIN FIGHTER: REEL FURY — v2.2 «Collision Forecast»
    Тёмное неоновое казино · золото, дым и электричество
    ═══════════════════════════════════════════════════════════ */
 :root {
@@ -50,7 +50,7 @@
 
   --text:          #ece7f5;
   --text-dim:      #8c7fa3;
-  --text-faint:    #5d5273;
+  --text-faint:    #887d99;
 
   --strike-color:  #ff5c52;
   --guard-color:   #33dcea;
@@ -504,6 +504,40 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
 .collision-zone.clash .collision-label { color:#fff3d0; text-shadow:0 0 18px var(--gold); }
 .collision-zone.clash .collision-line { animation: lineFlow .5s linear infinite; box-shadow:0 0 24px var(--gold); }
 
+/* ── Прогноз столкновения: объясняет математику в момент решения ── */
+.tactical-panel {
+  width:min(100%, 390px); margin-top:10px; padding:8px 9px; position:relative; z-index:9;
+  border:1px solid rgba(51,220,234,.24); border-radius:12px;
+  background:linear-gradient(145deg,rgba(12,18,25,.94),rgba(13,8,20,.94));
+  box-shadow:0 10px 28px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.035);
+}
+.tactical-panel[hidden] { display:none; }
+.tactical-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
+.tactical-kicker {
+  color:var(--neon-blue); font-size:.5rem; font-weight:900; letter-spacing:.16em; text-transform:uppercase;
+}
+.tactical-score { color:#f5e6bc; font-size:.57rem; font-weight:800; text-align:right; }
+.tactical-matchups { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.tactical-pair {
+  min-width:0; padding:5px 6px; border-radius:8px; border:1px solid rgba(255,255,255,.07);
+  background:rgba(255,255,255,.025); box-shadow:inset 2px 0 0 var(--intel-color, var(--text-faint));
+}
+.tactical-pair.advantage { --intel-color:var(--neon-green); }
+.tactical-pair.trade { --intel-color:var(--gold); }
+.tactical-pair.danger { --intel-color:var(--neon-red); }
+.tactical-pair.resource { --intel-color:var(--neon-blue); }
+.tactical-symbols {
+  display:block; overflow:hidden; color:var(--text); font-size:.58rem; font-weight:800;
+  line-height:1.2; text-overflow:ellipsis; white-space:nowrap;
+}
+.tactical-verdict {
+  display:block; margin-top:3px; color:var(--intel-color); font-size:.52rem; font-weight:900;
+  letter-spacing:.08em; line-height:1.15; text-transform:uppercase;
+}
+.tactical-effect { display:block; margin-top:2px; color:var(--text-dim); font-size:.49rem; line-height:1.15; }
+.tactical-advice { display:block; margin-top:6px; color:var(--text-dim); font-size:.52rem; line-height:1.3; }
+.tactical-advice b { color:#fff0be; }
+
 /* ── Рычаг ─────────────────────────────────────────── */
 .lever-area { display:flex; flex-direction:column; align-items:center; margin-left:6px; position:relative; height:90px; justify-content:flex-start; }
 .lever-track {
@@ -936,12 +970,12 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
 .guide-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
 .guide-kicker { color:var(--gold); font-size:.5rem; letter-spacing:.16em; text-transform:uppercase; }
 .guide-title { margin-top:2px; font-size:1.25rem; font-weight:900; letter-spacing:.03em; }
-.guide-close { flex:none; width:34px; height:34px; padding:0; border-radius:50%; }
-.guide-lead { margin:8px 0 11px; color:var(--text-dim); font-size:.66rem; line-height:1.45; }
+.guide-close { flex:none; width:44px; height:44px; padding:0; border-radius:50%; }
+.guide-lead { margin:8px 0 11px; color:var(--text-dim); font-size:.7rem; line-height:1.45; }
 .guide-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
 .guide-step {
   padding:9px; border-radius:11px; background:rgba(255,255,255,.035);
-  border:1px solid rgba(255,255,255,.075); font-size:.58rem; line-height:1.38; color:var(--text-dim);
+  border:1px solid rgba(255,255,255,.075); font-size:.64rem; line-height:1.38; color:var(--text-dim);
 }
 .guide-step b { display:block; margin-bottom:3px; color:#fff0be; font-size:.62rem; }
 .guide-number { color:var(--gold); margin-right:4px; }
@@ -956,6 +990,19 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
 .guide-stance { padding:7px; border-radius:9px; background:rgba(255,255,255,.03); color:var(--text-dim); font-size:.54rem; line-height:1.35; }
 .guide-stance img { width:25px; height:25px; float:left; margin:0 6px 5px 0; object-fit:cover; border-radius:6px; }
 .guide-stance strong { color:var(--text); }
+.guide-catalog {
+  margin-top:10px; border:1px solid rgba(255,255,255,.08); border-radius:11px;
+  background:rgba(255,255,255,.025); overflow:hidden;
+}
+.guide-catalog summary {
+  min-height:44px; padding:9px 11px; display:flex; align-items:center; justify-content:space-between; gap:10px;
+  color:#fff0be; cursor:pointer; font-size:.64rem; font-weight:800; list-style:none;
+}
+.guide-catalog summary::-webkit-details-marker { display:none; }
+.guide-catalog summary::after { content:'＋'; color:var(--gold); font-size:.82rem; }
+.guide-catalog[open] summary::after { content:'−'; }
+.guide-catalog-hint { color:var(--text-faint); font-size:.52rem; font-weight:600; }
+.guide-catalog .guide-symbols { padding:0 7px 8px; }
 .guide-symbols { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
 .guide-symbol {
   min-width:0; padding:6px; border-radius:9px; background:rgba(255,255,255,.03);
@@ -999,13 +1046,19 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
 }
 @media (max-width: 680px) {
   #game { border-radius:0; max-height:none; border-left:0; border-right:0; }
-  .event-feed { display:none; }
+  .event-feed {
+    width:1px; height:1px; max-height:1px; overflow:hidden; clip:rect(0 0 0 0);
+    clip-path:inset(50%); white-space:nowrap; transform:none; top:0; right:0;
+  }
   .reel { width:74px; --cell:25px; }
   .reel-container { gap:5px; }
   .header { padding:6px 8px; gap:6px; }
   .fighter-panel { padding:5px 7px; }
   .fighter-name { font-size:.62rem; }
-  .fighter-role { display:none; }
+  .fighter-role {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);
+    clip-path:inset(50%); white-space:nowrap;
+  }
   .avatar { width:22px; height:22px; font-size:.8rem; }
   .round-num { font-size:1.25rem; }
   .round-box { min-width:52px; }
@@ -1034,6 +1087,9 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
   .guide-steps { grid-template-columns:1fr; }
   .guide-step { padding:7px 8px; }
   .guide-symbols { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tactical-panel { width:calc(100% - 14px); margin-top:8px; padding:7px; }
+  .tactical-pair { padding:5px 4px; }
+  .tactical-symbols { font-size:.56rem; }
 }
 @media (max-width:680px) and (min-height:700px) {
   .reel { width:94px; --cell:32px; }
@@ -1054,6 +1110,12 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
   .stat-card .sl { font-size:.42rem; letter-spacing:.05em; }
   .reward-line { margin-bottom:6px; }
   .loot-panel, .loadout-strip { margin-bottom:6px; }
+  .tactical-panel { margin-top:3px; padding:6px 8px; transform:translateY(-6px); }
+  .tactical-head { margin-bottom:0; }
+  .tactical-matchups, .tactical-advice {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);
+    clip-path:inset(50%); white-space:nowrap;
+  }
 }
 @media (max-width:340px) and (max-height:600px) {
   .header { padding:4px; gap:4px; }
@@ -1203,6 +1265,15 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
       </div>
     </div>
 
+    <section class="tactical-panel" id="tacticalPanel" aria-label="Прогноз столкновения" aria-live="polite" hidden>
+      <div class="tactical-head">
+        <span class="tactical-kicker">Прогноз столкновения</span>
+        <span class="tactical-score" id="tacticalScore">Сканирую линию…</span>
+      </div>
+      <div class="tactical-matchups" id="tacticalMatchups"></div>
+      <span class="tactical-advice" id="tacticalAdvice"></span>
+    </section>
+
     <div id="comboBanner"><div class="combo-name"></div><div class="combo-mult"></div></div>
   </div>
 
@@ -1334,8 +1405,10 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
         <div class="guide-stance"><img src="./art/symbols/focus.webp" alt=""><strong>Техника</strong><br>Баланс, +2 Фокуса за раунд.</div>
         <div class="guide-stance"><img src="./art/symbols/block.webp" alt=""><strong>Оборона</strong><br>−15% входящего, +12 гварда.</div>
       </div>
-      <div class="guide-section-title">Все символы</div>
-      <div class="guide-symbols" id="guideSymbols"></div>
+      <details class="guide-catalog">
+        <summary><span>Все 16 символов</span><span class="guide-catalog-hint">открыть каталог</span></summary>
+        <div class="guide-symbols" id="guideSymbols"></div>
+      </details>
       <div class="guide-footer"><button class="btn btn-spin" id="guideDoneBtn" type="button">Понятно — в бой</button></div>
     </div>
   </div>
@@ -1682,6 +1755,10 @@ const SYMBOLS = {
 
 const FAM_COLOR = {
   strike:'#ff5c52', guard:'#33dcea', control:'#bd5cf5', fuel:'#45d162', chaos:'#ffd15c'
+};
+
+const FAMILY_NAMES = {
+  strike:'Удар', guard:'Защита', control:'Контроль', fuel:'Ресурс', chaos:'Хаос'
 };
 
 // ─── МАТРИЦА ВЗАИМОДЕЙСТВИЙ ──────────────────────────
@@ -2239,7 +2316,11 @@ class Game {
       stage: document.getElementById('stageDisplay'),
       enemyAvatar: document.getElementById('enemyAvatar'),
       enemyName: document.getElementById('enemyName'),
-      enemyRole: document.getElementById('enemyRole')
+      enemyRole: document.getElementById('enemyRole'),
+      tacticalPanel: document.getElementById('tacticalPanel'),
+      tacticalScore: document.getElementById('tacticalScore'),
+      tacticalMatchups: document.getElementById('tacticalMatchups'),
+      tacticalAdvice: document.getElementById('tacticalAdvice')
     };
     this.rng = createGameRng();
     this.advancing = false;
@@ -2247,6 +2328,8 @@ class Game {
     this.autoSpinTimer = null;
     this.profile = this.loadProfile();
     this.guideBuilt = false;
+    this.guidePromptedThisSession = false;
+    this.tacticalSignature = '';
     this.startNewRun();
     this.buildReels();
     this.configureDemoOffer();
@@ -2296,6 +2379,15 @@ class Game {
     });
   }
 
+  setGuideBackgroundInert(active) {
+    ['header','arena','controls','introOverlay','resultOverlay'].forEach(function(id) {
+      const target = document.getElementById(id);
+      if (!target) return;
+      if (active) target.setAttribute('inert', '');
+      else target.removeAttribute('inert');
+    });
+  }
+
   openGuide(source) {
     const overlay = document.getElementById('guideOverlay');
     if (!overlay) return;
@@ -2303,7 +2395,9 @@ class Game {
       this.buildGuide();
       this.guideBuilt = true;
     }
-    this.guideReturnFocus = document.activeElement;
+    this.guidePromptedThisSession = true;
+    this.guideReturnFocus = source === 'first_run' ? this.el.spinBtn : document.activeElement;
+    this.setGuideBackgroundInert(true);
     overlay.classList.add('show');
     overlay.setAttribute('aria-hidden', 'false');
     document.getElementById('guideCloseBtn').focus();
@@ -2315,12 +2409,17 @@ class Game {
     if (!overlay) return;
     overlay.classList.remove('show');
     overlay.setAttribute('aria-hidden', 'true');
-    if (!this.profile.seenGuide) {
+    this.setGuideBackgroundInert(false);
+    if (completed && !this.profile.seenGuide) {
       this.profile.seenGuide = true;
       this.saveProfile();
     }
     if (completed) Telemetry.track('tutorial_complete', { stage:this.run.stage });
-    if (this.guideReturnFocus && typeof this.guideReturnFocus.focus === 'function') this.guideReturnFocus.focus();
+    const returnTarget = this.guideReturnFocus;
+    const canReturn = returnTarget && typeof returnTarget.focus === 'function' &&
+      !returnTarget.disabled && returnTarget.getClientRects && returnTarget.getClientRects().length > 0;
+    if (canReturn) returnTarget.focus();
+    else if (this.el.spinBtn && !this.el.spinBtn.disabled) this.el.spinBtn.focus();
   }
 
   configureDemoOffer() {
@@ -2957,6 +3056,130 @@ class Game {
     if (raw > softCap) raw = softCap + (raw - softCap) * .35;
     raw = Math.min(raw, hardCap);
     return Math.round(raw);
+  }
+
+  forecastExchange(playerLine) {
+    const enemyLine = this.getActiveLine(this.enemyVisible);
+    let playerCombo = this.evaluateCombo(playerLine);
+    let enemyCombo = this.evaluateCombo(enemyLine);
+    const playerSkulls = playerLine.filter(function(id) { return id === 'skull'; }).length;
+    const enemySkulls = enemyLine.filter(function(id) { return id === 'skull'; }).length;
+    if (playerSkulls) {
+      const mult = [1, 1.35, 1.70, 2][Math.min(3, playerSkulls)];
+      playerCombo = Object.assign({}, playerCombo, { mult:playerCombo.mult * mult });
+    }
+    if (enemySkulls) {
+      const mult = [1, 1.35, 1.70, 2][Math.min(3, enemySkulls)];
+      enemyCombo = Object.assign({}, enemyCombo, { mult:enemyCombo.mult * mult });
+    }
+    if (this.ultimateActive) {
+      playerCombo = Object.assign({}, playerCombo, {
+        name:'REEL FURY', mult:playerCombo.mult * Math.min(2, 1.75 + this.gearStats.ultBonus)
+      });
+    }
+    if (this.enemy.ultimate >= this.enemy.maxUltimate) {
+      enemyCombo = Object.assign({}, enemyCombo, { name:'HOUSE FURY', mult:enemyCombo.mult * 1.65 });
+    }
+    if (this.enemyVaBank) enemyCombo = Object.assign({}, enemyCombo, { mult:enemyCombo.mult * 1.3 });
+
+    let dealt = 0;
+    let danger = playerSkulls * 5;
+    const matchups = [];
+    for (let slot = 0; slot < 3; slot++) {
+      const playerBase = SYMBOLS[playerLine[slot]];
+      const enemyBase = SYMBOLS[enemyLine[slot]];
+      if (!playerBase || !enemyBase) continue;
+      const playerAct = this.resolveJoker(playerBase, playerLine, slot, 'player');
+      const enemyAct = this.resolveJoker(enemyBase, enemyLine, slot, 'enemy');
+      const playerMap = INTERACTIONS[playerAct.family];
+      const enemyMap = INTERACTIONS[enemyAct.family];
+      let playerInteraction = (playerMap && playerMap[enemyAct.family]) || { mult:1, note:'Нейтрально' };
+      let enemyInteraction = (enemyMap && enemyMap[playerAct.family]) || { mult:1, note:'Нейтрально' };
+      const playerWasDodged = enemyAct.id === 'dodge' && (playerAct.family === 'strike' || playerAct.family === 'control');
+      const enemyWasDodged = playerAct.id === 'dodge' && (enemyAct.family === 'strike' || enemyAct.family === 'control');
+      if (playerWasDodged) playerInteraction = { mult:0, passive:true, note:'Уклон врага' };
+      if (enemyWasDodged) enemyInteraction = { mult:0, passive:true, note:'Твой уклон' };
+      const playerDamage = this.calcDamage(playerAct, playerInteraction, playerCombo, this.hasStatus(this.enemy, 'open'), 'player');
+      const enemyDamage = this.calcDamage(enemyAct, enemyInteraction, enemyCombo, this.hasStatus(this.player, 'open'), 'enemy');
+      dealt += playerDamage;
+      danger += enemyDamage;
+
+      let tone = 'trade';
+      let verdict = 'Размен';
+      if (playerAct.family === 'fuel' && playerDamage === 0) { tone = 'resource'; verdict = 'Ресурс'; }
+      else if (playerAct.family === 'guard' && enemyAct.family === 'strike') { tone = 'advantage'; verdict = 'Сдержишь'; }
+      else if (playerDamage >= enemyDamage + 3) { tone = 'advantage'; verdict = 'Преимущество'; }
+      else if (enemyDamage >= playerDamage + 3) { tone = 'danger'; verdict = 'Опасность'; }
+      else if (playerWasDodged) { tone = 'danger'; verdict = 'Промах'; }
+      else if (enemyWasDodged) { tone = 'advantage'; verdict = 'Уклон'; }
+
+      const effects = playerAct.effects || {};
+      let detail = playerInteraction.note || verdict;
+      if (effects.stun) detail = 'Оглушение';
+      else if (effects.knockdown) detail = 'Без коррекции';
+      else if (effects.focusGain) detail = '+' + effects.focusGain + ' Фокуса';
+      else if (effects.heal) detail = '+' + effects.heal + ' HP';
+      else if (effects.ultCharge) detail = '+' + effects.ultCharge + ' Fury';
+      else if (playerAct.id === 'coin') detail = '+монета';
+      else if (playerAct.id === 'parry' && enemyAct.family === 'strike') detail = 'Контра';
+      else if (playerAct.id === 'block' && enemyAct.family === 'strike') detail = 'Урон снижен';
+      else if (playerAct.id === 'dodge' && (enemyAct.family === 'strike' || enemyAct.family === 'control')) detail = 'Атака мимо';
+      if (['Размен','Ничего','Нейтрально','Защита пассивна','Ресурс пассивен','Хаос пассивен'].indexOf(detail) >= 0) detail = '';
+      matchups.push({
+        player:playerAct.name, enemy:enemyAct.name, tone:tone, verdict:verdict,
+        detail:detail, playerDamage:playerDamage, enemyDamage:enemyDamage,
+        playerFamily:playerAct.family, enemyFamily:enemyAct.family
+      });
+    }
+    return {
+      playerLine:playerLine, enemyLine:enemyLine, matchups:matchups,
+      dealt:dealt, danger:danger, playerCombo:playerCombo, enemyCombo:enemyCombo
+    };
+  }
+
+  renderTacticalForecast() {
+    const panel = this.el.tacticalPanel;
+    if (!panel) return;
+    const visible = this.phase === 'correction' && !this.gameOver && !this.spinning;
+    if (!visible) {
+      panel.hidden = true;
+      this.tacticalSignature = '';
+      return;
+    }
+    const playerLine = this.getActiveLine(this.playerVisible);
+    const enemyLine = this.getActiveLine(this.enemyVisible);
+    const signature = JSON.stringify([
+      playerLine, enemyLine, this.stance, this.round, this.ultimateActive, this.enemyVaBank,
+      this.player.hp, this.player.guard, this.enemy.hp, this.enemy.guard,
+      this.player.statuses, this.enemy.statuses
+    ]);
+    if (signature === this.tacticalSignature && !panel.hidden) return;
+    this.tacticalSignature = signature;
+    const forecast = this.forecastExchange(playerLine);
+    const combo = forecast.playerCombo.name
+      ? forecast.playerCombo.name + ' ×' + Math.round(forecast.playerCombo.mult * 100) / 100 + ' · '
+      : '';
+    this.el.tacticalScore.textContent = combo + 'атака ≈' + forecast.dealt + ' · риск ≈' + forecast.danger;
+    this.el.tacticalMatchups.innerHTML = forecast.matchups.map(function(item, index) {
+      const familyLabel = FAMILY_NAMES[item.playerFamily] + ' против ' + FAMILY_NAMES[item.enemyFamily];
+      const label = 'Слот ' + (index + 1) + ': ' + item.player + ' против ' + item.enemy + '. ' + familyLabel + '. ' + item.verdict + (item.detail ? '. ' + item.detail : '');
+      const effect = item.detail ? '<span class="tactical-effect">' + item.detail + '</span>' : '';
+      return '<div class="tactical-pair ' + item.tone + '" aria-label="' + label + '">' +
+        '<span class="tactical-symbols">' + item.player + ' › ' + item.enemy + '</span>' +
+        '<span class="tactical-verdict">' + item.verdict + '</span>' +
+        effect + '</div>';
+    }).join('');
+    const dangerSlot = forecast.matchups.findIndex(function(item) { return item.tone === 'danger'; });
+    if (this.isControlled(this.player)) {
+      this.el.tacticalAdvice.innerHTML = '<b>Контроль:</b> коррекция недоступна — оцени риск и разрешай.';
+    } else if (dangerSlot >= 0) {
+      this.el.tacticalAdvice.innerHTML = '<b>Красный слот ' + (dangerSlot + 1) + ' опасен:</b> выбери его барабан и проверь символ сверху или снизу.';
+    } else if (forecast.danger >= forecast.dealt + 4) {
+      this.el.tacticalAdvice.innerHTML = '<b>Угроза выше атаки:</b> проверь ресурсный или нейтральный слот нуджем.';
+    } else {
+      this.el.tacticalAdvice.innerHTML = '<b>Линия читается выгодно.</b> Нудж меняет центр; Холд сохранит символ только на следующий SPIN.';
+    }
+    panel.hidden = false;
   }
 
   applyDamage(target, damage, attacker, slot, ignoresGuard = false) {
@@ -3789,7 +4012,7 @@ class Game {
     const chip = document.getElementById('focusCostLabel');
     if (sel === null) chip.innerHTML = 'Выбери барабан <b>1–3</b>';
     else if (this.holds[sel]) chip.innerHTML = `Барабан <b>${sel+1}</b> · удержан`;
-    else chip.innerHTML = `Барабан <b>${sel+1}</b> · нудж <b>${nudgeCost}⬦</b> / холд <b>1⬦</b>`;
+    else chip.innerHTML = `Барабан <b>${sel+1}</b> · нудж <b>${nudgeCost}⬦</b> / холд <b>1⬦ → след. SPIN</b>`;
 
     // Одна основная кнопка: SPIN превращается в «Разрешить» на том же месте.
     const canSpin = this.phase === 'prepare' && !this.gameOver && !this.spinning;
@@ -3816,6 +4039,7 @@ class Game {
     this.renderStatus('playerStatuses', this.player.statuses);
     this.renderStatus('enemyStatuses',  this.enemy.statuses);
     this.renderCampaignSummary();
+    this.renderTacticalForecast();
   }
 
   renderCampaignSummary() {
@@ -3941,8 +4165,19 @@ class Game {
 
     // Горячие клавиши
     document.addEventListener('keydown', (e) => {
-      if (document.getElementById('guideOverlay').classList.contains('show')) {
+      const guideOverlay = document.getElementById('guideOverlay');
+      if (guideOverlay.classList.contains('show')) {
         if (e.code === 'Escape') { e.preventDefault(); this.closeGuide(false); }
+        if (e.code === 'Tab') {
+          const focusable = Array.prototype.slice.call(guideOverlay.querySelectorAll('button, summary, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+            .filter(function(node) { return !node.disabled && node.getClientRects().length > 0; });
+          if (focusable.length) {
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+          }
+        }
         return;
       }
       if (document.getElementById('introOverlay').classList.contains('hidden') === false) {
@@ -3973,7 +4208,7 @@ class Game {
 
 // Небольшой read-only контракт для smoke-тестов и проверки баланса.
 window.__SPIN_FIGHTER_V2__ = {
-  version:'2.1.2', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
+  version:'2.2.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
   enemies:ENEMY_ROSTER, loot:LOOT_ITEMS, rarities:RARITIES,
   performance:{ batteryMode:LITE_EFFECTS, motionFps:LITE_EFFECTS ? 30 : 60, fxFrameMs:LITE_EFFECTS ? 42 : 0 }
 };
@@ -3987,7 +4222,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.game = game;
 
   document.getElementById('startBtn').addEventListener('click', () => {
-    const shouldOpenGuide = !game.profile.seenGuide;
+    const shouldOpenGuide = !game.profile.seenGuide && !game.guidePromptedThisSession;
     if (!game.run.started) {
       game.run.started = true;
       game.profile.totalRuns++;
