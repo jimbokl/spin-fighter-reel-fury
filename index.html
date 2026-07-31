@@ -131,14 +131,27 @@ html.effects-lite .guide-overlay {
 }
 html.effects-lite .arena::before,
 html.effects-lite .bar-fill::after,
+html.effects-lite .bar-fill.hp.low,
 html.effects-lite .title-text,
 html.effects-lite .collision-line,
 html.effects-lite .btn-spin:not(:disabled),
 html.effects-lite .btn-resolve:not(:disabled),
 html.effects-lite .btn-ultimate.active,
 html.effects-lite .intro-logo,
-html.effects-lite .intro-chip {
+html.effects-lite .intro-chip,
+html.effects-lite .orientation-phone {
   animation:none;
+}
+html.effects-lite .arena::before { display:none; }
+html.effects-lite .cell .ic-img,
+html.effects-lite .cell .ic,
+html.effects-lite .intro-logo { filter:none; }
+html.effects-lite .intro-overlay.hidden { display:none; }
+html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards; }
+@keyframes comboLite {
+  0% { opacity:0; transform:translate(-50%,-50%) scale(.86); }
+  22%,68% { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  100% { opacity:0; transform:translate(-50%,-56%) scale(1.05); }
 }
 
 /* ── Корпус автомата ───────────────────────────────── */
@@ -1874,7 +1887,7 @@ const Fx = {
   },
   resize() {
     const r = this.canvas.getBoundingClientRect();
-    const dpr = LITE_EFFECTS ? .75 : Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = LITE_EFFECTS ? .6 : Math.min(window.devicePixelRatio || 1, 2);
     this.w = r.width; this.h = r.height;
     this.canvas.width = r.width * dpr;
     this.canvas.height = r.height * dpr;
@@ -1897,7 +1910,7 @@ const Fx = {
   },
   burst(x, y, opts = {}) {
     if (REDUCED) return;
-    const n = Math.max(6, Math.round((opts.count || 22) * (LITE_EFFECTS ? .55 : 1)));
+    const n = Math.max(4, Math.round((opts.count || 22) * (LITE_EFFECTS ? .4 : 1)));
     const color = opts.color || '255,190,90';
     const spd = opts.speed || 4;
     for (let i = 0; i < n; i++) {
@@ -1920,7 +1933,7 @@ const Fx = {
   },
   confetti() {
     if (REDUCED) return;
-    const count = LITE_EFFECTS ? 42 : 90;
+    const count = LITE_EFFECTS ? 28 : 90;
     for (let i = 0; i < count; i++) {
       const cols = ['232,193,99','255,240,200','189,92,245','51,220,234','255,120,90'];
       this.parts.push({
@@ -1935,7 +1948,7 @@ const Fx = {
   },
   loop(now) {
     if (!this.running) return;
-    if (LITE_EFFECTS && this.lastFrame && now - this.lastFrame < 30) {
+    if (LITE_EFFECTS && this.lastFrame && now - this.lastFrame < 42) {
       requestAnimationFrame((nextNow) => this.loop(nextNow));
       return;
     }
@@ -1993,6 +2006,53 @@ const Fx = {
   }
 };
 
+// Один общий rAF для всех шести барабанов. В мобильном WebView обновляем
+// анимацию максимум 30 раз/с и полностью останавливаем её в скрытой вкладке.
+const MotionFrame = {
+  jobs:new Set(), raf:0, lastTick:0,
+  add(callback) {
+    const job = { callback:callback, active:true };
+    this.jobs.add(job);
+    this.ensure();
+    return job;
+  },
+  cancel(job) {
+    if (!job) return;
+    job.active = false;
+    this.jobs.delete(job);
+    if (!this.jobs.size && this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+    }
+  },
+  ensure() {
+    if (this.raf || document.hidden || !this.jobs.size) return;
+    this.raf = requestAnimationFrame((now) => this.tick(now));
+  },
+  tick(now) {
+    this.raf = 0;
+    if (document.hidden) return;
+    const interval = LITE_EFFECTS ? (1000 / 30) : 0;
+    if (!interval || !this.lastTick || now - this.lastTick >= interval - 1) {
+      this.lastTick = now;
+      const queue = Array.from(this.jobs);
+      for (const job of queue) {
+        if (!job.active || !this.jobs.has(job)) continue;
+        try {
+          job.callback(now);
+        } catch (error) {
+          this.cancel(job);
+          setTimeout(() => { throw error; }, 0);
+        }
+      }
+    }
+    this.ensure();
+  }
+};
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) MotionFrame.ensure();
+});
+
 // ═══════════════════════════════════════════════════════
 //  БАРАБАН — настоящая прокрутка ленты
 // ═══════════════════════════════════════════════════════
@@ -2006,11 +2066,30 @@ class ReelView {
     this.offset = 0;        // в «ячейках», дробное
     this.spinning = false;
     this.raf = null;
+    this.liteCells = [];
+    this.renderedCenter = null;
     this.build();
   }
   build() {
-    // Двух копий достаточно: viewport короче одной ленты, а transform всегда
-    // сворачивается между -base и 0. Это убирает 72 картинки из мобильного DOM.
+    // На телефоне держим только пять соседних ячеек вместо длинной GPU-ленты:
+    // 30 картинок на шесть барабанов вместо 144, без изменения RNG/вероятностей.
+    if (LITE_EFFECTS) {
+      this.stripEl.innerHTML = '';
+      for (let slot = 0; slot < 5; slot++) {
+        const cell = document.createElement('div');
+        const image = document.createElement('img');
+        cell.className = 'cell';
+        image.className = 'ic-img';
+        image.alt = '';
+        image.draggable = false;
+        cell.appendChild(image);
+        this.stripEl.appendChild(cell);
+        this.liteCells.push({ cell:cell, image:image });
+      }
+      return;
+    }
+    // На большом экране двух копий достаточно: viewport короче одной ленты,
+    // а transform всегда сворачивается между -base и 0.
     let html = '';
     for (let rep = 0; rep < 2; rep++) {
       for (let i = 0; i < this.len; i++) {
@@ -2022,6 +2101,20 @@ class ReelView {
     }
     this.stripEl.innerHTML = html;
   }
+  renderLite(centerIdx) {
+    if (this.renderedCenter === centerIdx) return;
+    this.renderedCenter = centerIdx;
+    for (let slot = 0; slot < this.liteCells.length; slot++) {
+      const index = (centerIdx + slot - 2 + this.len) % this.len;
+      const symbol = SYMBOLS[this.strip[index]] || SYMBOLS.jab;
+      const entry = this.liteCells[slot];
+      entry.cell.className = `cell sym-${symbol.family}`;
+      entry.cell.setAttribute('role', 'img');
+      entry.cell.setAttribute('aria-label', `${symbol.name}: ${symbol.desc}`);
+      entry.cell.title = `${symbol.name}: ${symbol.desc}`;
+      if (entry.image.getAttribute('src') !== symbol.asset) entry.image.src = symbol.asset;
+    }
+  }
   // centerIdx — индекс символа, который должен встать в центральную ячейку
   setInstant(centerIdx) {
     this.centerIdx = centerIdx;
@@ -2029,6 +2122,15 @@ class ReelView {
     this.apply(0);
   }
   apply(blur) {
+    if (LITE_EFFECTS) {
+      const rounded = Math.round(this.offset);
+      const center = ((rounded % this.len) + this.len) % this.len;
+      const fraction = this.offset - rounded;
+      this.renderLite(center);
+      this.stripEl.style.transform = `translate3d(0, ${((-1 - fraction) * this.cellH).toFixed(2)}px, 0)`;
+      if (this.stripEl.style.filter) this.stripEl.style.filter = '';
+      return;
+    }
     // Символ с индексом `offset` должен встать в центральную (2-ю) ячейку окна:
     //   offset*cellH + translate = cellH  →  translate = (1 - offset) * cellH
     const base = this.len * this.cellH;                 // высота одной копии ленты
@@ -2036,11 +2138,7 @@ class ReelView {
     // Сворачиваем в диапазон (-base, 0] — там средняя копия перекрывает всё окно
     const wrapped = (((raw % base) + base) % base) - base;
     this.stripEl.style.transform = `translate3d(0, ${wrapped.toFixed(2)}px, 0)`;
-    if (!LITE_EFFECTS) {
-      this.stripEl.style.filter = blur > 0.5 ? `blur(${Math.min(7, blur).toFixed(1)}px)` : '';
-    } else if (this.stripEl.style.filter) {
-      this.stripEl.style.filter = '';
-    }
+    this.stripEl.style.filter = blur > 0.5 ? `blur(${Math.min(7, blur).toFixed(1)}px)` : '';
   }
   spinTo(targetIdx, duration, onTick, onDone) {
     if (REDUCED) {
@@ -2048,7 +2146,7 @@ class ReelView {
       onDone && onDone();
       return;
     }
-    cancelAnimationFrame(this.raf);
+    MotionFrame.cancel(this.raf);
     this.spinning = true;
     const start = performance.now();
     const from = this.offset;
@@ -2084,9 +2182,9 @@ class ReelView {
       tickAcc += cellsPerFrame;
       if (tickAcc >= 1.5) { tickAcc = 0; onTick && onTick(); }
 
-      if (t < 1) {
-        this.raf = requestAnimationFrame(step);
-      } else {
+      if (t >= 1) {
+        MotionFrame.cancel(this.raf);
+        this.raf = null;
         this.offset = targetIdx;
         this.centerIdx = targetIdx;
         this.apply(0);
@@ -2094,11 +2192,11 @@ class ReelView {
         onDone && onDone();
       }
     };
-    this.raf = requestAnimationFrame(step);
+    this.raf = MotionFrame.add(step);
   }
   nudge(targetIdx, dir, onDone) {
     if (REDUCED) { this.setInstant(targetIdx); onDone && onDone(); return; }
-    cancelAnimationFrame(this.raf);
+    MotionFrame.cancel(this.raf);
     const from = this.offset;
     const to = from + (dir === 'up' ? -1 : 1);
     const start = performance.now();
@@ -2108,10 +2206,13 @@ class ReelView {
       const e = t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2;
       this.offset = from + (to - from) * e;
       this.apply(0);
-      if (t < 1) this.raf = requestAnimationFrame(step);
-      else { this.offset = targetIdx; this.centerIdx = targetIdx; this.apply(0); onDone && onDone(); }
+      if (t >= 1) {
+        MotionFrame.cancel(this.raf);
+        this.raf = null;
+        this.offset = targetIdx; this.centerIdx = targetIdx; this.apply(0); onDone && onDone();
+      }
     };
-    this.raf = requestAnimationFrame(step);
+    this.raf = MotionFrame.add(step);
   }
 }
 
@@ -2764,7 +2865,7 @@ class Game {
     setTimeout(() => this.el.round.classList.remove('bump'), 560);
     this.render();
     this.addEvent('system', `⏳ Раунд ${this.round}`);
-    this.scheduleAutoAction(620);
+    this.scheduleAutoAction(950);
   }
 
   primaryAction() {
@@ -3773,7 +3874,8 @@ class Game {
     this.autoSpinTimer = null;
     if (this.el.autoSpinToggle) this.el.autoSpinToggle.checked = false;
     [...this.pViews, ...this.eViews].forEach(view => {
-      cancelAnimationFrame(view.raf);
+      MotionFrame.cancel(view.raf);
+      view.raf = null;
       view.spinning = false;
       view.el.classList.remove('spinning', 'landed');
     });
@@ -3871,8 +3973,9 @@ class Game {
 
 // Небольшой read-only контракт для smoke-тестов и проверки баланса.
 window.__SPIN_FIGHTER_V2__ = {
-  version:'2.1.1', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
-  enemies:ENEMY_ROSTER, loot:LOOT_ITEMS, rarities:RARITIES
+  version:'2.1.2', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
+  enemies:ENEMY_ROSTER, loot:LOOT_ITEMS, rarities:RARITIES,
+  performance:{ batteryMode:LITE_EFFECTS, motionFps:LITE_EFFECTS ? 30 : 60, fxFrameMs:LITE_EFFECTS ? 42 : 0 }
 };
 
 // ─── СТАРТ ─────────────────────────────────────────────

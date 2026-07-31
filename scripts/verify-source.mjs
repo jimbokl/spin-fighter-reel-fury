@@ -16,7 +16,7 @@ function idsIn(section) {
   return [...section.matchAll(/\bid:'([^']+)'/g)].map(match => match[1]);
 }
 
-assert.match(source, /version:'2\.1\.1'/, 'v2.1.1 runtime contract is missing');
+assert.match(source, /version:'2\.1\.2'/, 'v2.1.2 runtime contract is missing');
 assert.ok(!source.includes('?.'), 'Optional chaining can break older Telegram Android WebViews');
 assert.ok(!source.includes('??'), 'Nullish coalescing can break older Telegram Android WebViews');
 assert.ok(!source.includes("call('requestFullscreen')"), 'The Mini App must stay in Telegram standard view');
@@ -31,6 +31,8 @@ assert.match(source, /id="autoSpinToggle"/, 'Autospin control is missing');
 assert.ok(!source.includes('id="resolveBtn"'), 'Resolve must reuse the primary SPIN slot');
 assert.match(source, /const LITE_EFFECTS =/, 'Adaptive WebView effects mode is missing');
 assert.match(source, /for \(let rep = 0; rep < 2; rep\+\+\)/, 'Reel DOM must stay at two seamless copies');
+assert.match(source, /const MotionFrame =/, 'Shared reel animation scheduler is missing');
+assert.match(source, /slot < 5/, 'Mobile reel window must stay at five cells');
 
 const symbolSection = between('const SYMBOLS = {', 'const FAM_COLOR');
 const symbolIds = [...symbolSection.matchAll(/^\s{2}([A-Za-z][A-Za-z0-9]*):\s*\{/gm)].map(match => match[1]);
