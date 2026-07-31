@@ -1,0 +1,13 @@
+{
+  "maxHtmlBytes": 110000,
+  "maxModernEntryBytes": 150000,
+  "maxLegacyEntriesBytes": 260000,
+  "maxArtFileBytes": 20000,
+  "maxTotalArtBytes": 280000,
+  "maxFaviconBytes": 15000,
+  "maxInstallIconBytes": 180000,
+  "maxTotalManifestIconBytes": 200000,
+  "maxAppleTouchIconBytes": 40000,
+  "maxModernColdPathBytes": 650000,
+  "maxLegacyColdPathBytes": 780000
+}

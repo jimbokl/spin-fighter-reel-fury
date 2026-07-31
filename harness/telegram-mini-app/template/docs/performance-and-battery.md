@@ -39,21 +39,29 @@ refreshTask.destroy();
 
 Если сервер умеет push, предпочитайте серверное событие периодическому polling. На окончательной паузе отменяйте незавершённый fetch через `AbortController`.
 
-### Audio, video, sockets, workers и sensors
+### AudioContext
 
-Зарегистрируйте ресурс один раз; controller вызовет idempotent `pause`/`resume` при смене общего состояния Telegram + Page Lifecycle.
+Создавайте `AudioContext` только после пользовательского действия, затем регистрируйте его через специализированный helper. Он по умолчанию muted, сериализует переходы, не вызывает `resume()` при выключенном звуке и гарантирует `suspend()` при Telegram `deactivated`, hidden/pagehide/freeze. Даже если deactivation пришёл во время незавершённого `resume()`, следующий переход завершит цепочку в suspended-state.
 
 ```js
-var unregisterAudio = window.TelegramMiniAppHarness.performance.registerActivityResource({
-  pause: function () { return audioContext.suspend(); },
-  resume: function () { return audioContext.resume(); }
+var audioContext = new AudioContext();
+var audioResource = window.TelegramMiniAppHarness.performance.registerAudioContext(audioContext, {
+  enabled: false
 });
 
-// При окончательном удалении компонента:
-unregisterAudio();
+// Вызывать из обработчика пользовательского действия:
+audioResource.setEnabled(true).catch(function () {
+  // Autoplay policy может потребовать следующего user gesture.
+});
+
+// Mute сразу ставит running context на паузу. Lifecycle больше не оживит его.
+audioResource.setEnabled(false);
+
+// При окончательном удалении компонента ресурс также останется suspended.
+audioResource.destroy();
 ```
 
-Тем же способом останавливайте video, WebSocket/WebRTC, Worker, canvas, а также Telegram Accelerometer, DeviceOrientation и Gyroscope. `resume` может быть заблокирован политикой autoplay — обрабатывайте rejection и ждите следующего действия пользователя.
+Если приложение стартует muted, вообще не создавайте `AudioContext` до первого включения звука. Для video, WebSocket/WebRTC, Worker, canvas, а также Telegram Accelerometer, DeviceOrientation и Gyroscope используйте общий `registerActivityResource({pause, resume})`.
 
 ### Ручной режим экономии
 
@@ -86,9 +94,10 @@ window.TelegramMiniAppHarness.performance.setMode('auto'); // снова авт�
 - Для canvas рисуйте только при изменениях, ограничивайте DPR и количество объектов; не держите пустой цикл.
 - Делите JavaScript-задачи, приближающиеся к 50 мс, через `await performance.yieldToMain()` или Worker.
 - Указывайте `width`, `height` и `alt` у `<img>`; hero загружайте eager, offscreen media — lazy.
+- Не используйте один тяжёлый 512px PNG одновременно как favicon и стартовую manifest-иконку. Браузер может запросить оба объявления при cold start: держите отдельный маленький favicon и лёгкую manifest-иконку первой в `icons`.
 - Версионируйте статические asset URL и кэшируйте immutable-файлы; не делайте периодические запросы ради «проверки обновлений».
 - На inactive CSS-анимации должны останавливаться селектором `html[data-app-active="false"]`.
-- Не увеличивайте `performance-budget.json`, не разобрав причину превышения. Отдельно ограничены image, font, audio, video и WASM.
+- Не увеличивайте `performance-budget.json`, не разобрав причину превышения. Отдельно ограничены favicon, Apple touch icon, manifest icons, image, font, audio, video и WASM.
 
 ## Проверка на реальном телефоне
 
@@ -114,4 +123,3 @@ Telegram описывает remote inspection через `chrome://inspect` на
 - [web.dev: optimize long tasks](https://web.dev/articles/optimize-long-tasks)
 - [MDN: optimizing canvas](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas)
 - [MDN: AudioContext.suspend](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/suspend)
-

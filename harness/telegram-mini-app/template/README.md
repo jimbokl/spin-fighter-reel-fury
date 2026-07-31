@@ -35,11 +35,11 @@ Production-сборка использует официальный `@vitejs/plu
 window.TelegramMiniAppHarness.performance.getState();
 ```
 
-Создавайте visual loops через `createFrameLoop(callback)`, периодическую работу — через `createActiveTask(callback)`, а audio/video/socket/worker/sensors подключайте через `registerActivityResource()`. Считайте движение по переданному `delta` и вызывайте `destroy()` при удалении компонента. Не используйте приватные rAF-циклы и `setInterval`.
+Создавайте visual loops через `createFrameLoop(callback)`, периодическую работу — через `createActiveTask(callback)`, а video/socket/worker/sensors подключайте через `registerActivityResource()`. Для Web Audio используйте `registerAudioContext(context, {enabled:false})`: muted context не будет возобновлён lifecycle-событием, `deactivated` всегда завершится через `suspend()`, а включение звука возобновит context только в active Mini App. Создавайте сам `AudioContext` после user gesture и вызывайте `destroy()` при удалении компонента. Не используйте приватные rAF-циклы и `setInterval`.
 
 `destroy()` terminal: для повторной инициализации создайте новый bridge/controller/loop.
 
-Профиль и FPS можно переопределить в `public/runtime-config.js` или во время работы через `performance.setMode('low' | 'auto')`; профиль `LOW` намеренно остаётся не выше 30 FPS. Лимиты production-сборки находятся в `performance-budget.json`; `npm run verify` поведенчески проверяет scheduler и Telegram lifecycle, а также размеры literal HTML-картинок и bundle budgets. 30 FPS, capability thresholds и конкретные budgets — консервативная политика starter, не требования Telegram.
+Профиль и FPS можно переопределить в `public/runtime-config.js` или во время работы через `performance.setMode('low' | 'auto')`; профиль `LOW` намеренно остаётся не выше 30 FPS. Лимиты production-сборки находятся в `performance-budget.json`; favicon, Apple touch icon и manifest icons имеют отдельные потолки, потому что браузер может запросить favicon и manifest-иконку уже на cold start. `npm run verify` поведенчески проверяет scheduler, audio lifecycle и Telegram lifecycle, а также размеры literal HTML-картинок и bundle budgets. 30 FPS, capability thresholds и конкретные budgets — консервативная политика starter, не требования Telegram.
 
 Полный практический контракт, рецепты и сценарий замера на телефоне: [docs/performance-and-battery.md](./docs/performance-and-battery.md).
 

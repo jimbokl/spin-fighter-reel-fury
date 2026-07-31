@@ -702,6 +702,71 @@ export function createPerformanceController(options) {
     };
   }
 
+  function registerAudioContext(audioContext, audioOptions) {
+    if (destroyed) throw new Error('Performance controller is destroyed');
+    if (!audioContext || !isFunction(audioContext.suspend) || !isFunction(audioContext.resume)) {
+      throw new TypeError('registerAudioContext requires an AudioContext-like object');
+    }
+    var settings = audioOptions || {};
+    // Audio is opt-in: constructing/registering a context must not unmute it.
+    var enabled = settings.enabled === true;
+    var disposed = false;
+    var operationTail = Promise.resolve();
+
+    function shouldRun() {
+      return !disposed && !destroyed && enabled && !!state.active;
+    }
+
+    function applyAudioState(forceSuspend) {
+      var contextState = String(audioContext.state || '');
+      if (contextState === 'closed') return undefined;
+      if (!forceSuspend && shouldRun()) {
+        if (contextState === 'running') return undefined;
+        return audioContext.resume();
+      }
+      if (contextState === 'suspended') return undefined;
+      return audioContext.suspend();
+    }
+
+    function synchronize(forceSuspend) {
+      // Serialize transitions. A lifecycle pause remains an explicit suspend
+      // even if activation follows in the same tick. Resume transitions still
+      // inspect the latest enabled/active state, so muted audio never resumes.
+      var apply = function () { return applyAudioState(forceSuspend === true); };
+      var operation = operationTail.then(apply, apply);
+      operationTail = operation.then(function () {}, function () {});
+      return operation;
+    }
+
+    var unregister = registerActivityResource({
+      pause: function () { return synchronize(true); },
+      resume: function () { return synchronize(false); }
+    });
+
+    return {
+      setEnabled: function (nextEnabled) {
+        if (disposed) throw new Error('Audio context resource is destroyed');
+        enabled = nextEnabled === true;
+        return synchronize(false);
+      },
+      isEnabled: function () { return !disposed && enabled; },
+      getState: function () {
+        return {
+          enabled: !disposed && enabled,
+          active: shouldRun(),
+          contextState: String(audioContext.state || '')
+        };
+      },
+      whenSettled: function () { return operationTail; },
+      destroy: function () {
+        if (disposed) return operationTail;
+        disposed = true;
+        unregister();
+        return operationTail;
+      }
+    };
+  }
+
   function yieldToMain() {
     var scheduler = window.scheduler;
     if (scheduler && isFunction(scheduler.yield)) {
@@ -726,6 +791,7 @@ export function createPerformanceController(options) {
     createFrameLoop: createFrameLoop,
     createActiveTask: createActiveTask,
     registerActivityResource: registerActivityResource,
+    registerAudioContext: registerAudioContext,
     yieldToMain: yieldToMain
   };
 }

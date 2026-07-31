@@ -167,6 +167,60 @@ try {
     );
 
     const budget = JSON.parse(readFileSync(resolve(output, 'performance-budget.json'), 'utf8'));
+    const distHtmlPath = resolve(output, 'dist', 'index.html');
+
+    function assertHtmlIconBudget(fileName, budgetKey, relation) {
+      const iconPath = resolve(output, 'dist', fileName);
+      writeFileSync(iconPath, Buffer.alloc(budget[budgetKey] + 1));
+      writeFileSync(
+        distHtmlPath,
+        distHtml.replace('</head>', `<link rel="${relation}" href="./${fileName}">\n</head>`)
+      );
+      const failure = run(process.execPath, ['scripts/verify-dist.mjs', 'dist'], {
+        cwd: output,
+        expectFailure: true
+      });
+      assert.match(
+        failure.stderr,
+        new RegExp(`exceeds ${budgetKey}`),
+        `Dist verifier did not explain the ${budgetKey} failure`
+      );
+      writeFileSync(distHtmlPath, distHtml);
+      rmSync(iconPath);
+    }
+
+    assertHtmlIconBudget('oversized-favicon-test.png', 'maxFaviconBytes', 'icon');
+    assertHtmlIconBudget('oversized-apple-touch-test.png', 'maxAppleTouchIconBytes', 'apple-touch-icon');
+
+    const manifestPath = resolve(output, 'dist', 'site.webmanifest');
+    const originalManifest = existsSync(manifestPath) ? readFileSync(manifestPath) : null;
+    const manifestIconPath = resolve(output, 'dist', 'oversized-manifest-icon-test.png');
+    writeFileSync(manifestIconPath, Buffer.alloc(budget.maxManifestIconBytes + 1));
+    writeFileSync(manifestPath, JSON.stringify({
+      name: expected.name,
+      short_name: expected.name,
+      start_url: './',
+      scope: './',
+      display: 'standalone',
+      icons: [{
+        src: './oversized-manifest-icon-test.png',
+        sizes: '192x192',
+        type: 'image/png'
+      }]
+    }));
+    const manifestIconFailure = run(process.execPath, ['scripts/verify-dist.mjs', 'dist'], {
+      cwd: output,
+      expectFailure: true
+    });
+    assert.match(
+      manifestIconFailure.stderr,
+      /exceeds maxManifestIconBytes/,
+      'Dist verifier did not explain the maxManifestIconBytes failure'
+    );
+    if (originalManifest) writeFileSync(manifestPath, originalManifest);
+    else rmSync(manifestPath);
+    rmSync(manifestIconPath);
+
     const oversizedImage = resolve(output, 'dist', 'oversized-budget-test.png');
     writeFileSync(oversizedImage, Buffer.alloc(budget.maxImageBytes + 1));
     const budgetFailure = run(process.execPath, ['scripts/verify-dist.mjs', 'dist'], {

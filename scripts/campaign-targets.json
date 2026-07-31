@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "description": "Calibrated full-run guardrails. They cover carry HP, production rest/heal, loot replacement, coins and repeated encounters through stage 12.",
+  "calibration": {
+    "engineHash": "2819fa4e06a0368268f2c4d70905c63f3eac202b75d46c02b101d28472d1d594",
+    "baseSeed": 5359482,
+    "samplesPerScenario": 800,
+    "maxStage": 12
+  },
+  "minimumSamplesPerScenario": 800,
+  "minFirstCampHealAffordabilityBeforeSpend": 0.95,
+  "serviceLift": {
+    "auto": { "minClearRateDelta": 0.025, "maxClearRateDelta": 0.085 },
+    "forecast": { "minClearRateDelta": 0.13, "maxClearRateDelta": 0.26 }
+  },
+  "buildVsHeal": { "minClearRateDelta": -0.03, "maxClearRateDelta": 0.06 },
+  "scenarios": {
+    "auto:rest": {
+      "reachBoss1": { "min": 0.025, "max": 0.08 },
+      "clearCycle1": { "min": 0.003, "max": 0.035 }
+    },
+    "auto:heal": {
+      "reachBoss1": { "min": 0.11, "max": 0.21 },
+      "clearCycle1": { "min": 0.035, "max": 0.1 }
+    },
+    "auto:build": {
+      "reachBoss1": { "min": 0.11, "max": 0.21 },
+      "clearCycle1": { "min": 0.035, "max": 0.105 }
+    },
+    "forecast:rest": {
+      "reachBoss1": { "min": 0.21, "max": 0.33 },
+      "clearCycle1": { "min": 0.11, "max": 0.22 },
+      "clearCycle2": { "min": 0.005, "max": 0.04 }
+    },
+    "forecast:heal": {
+      "reachBoss1": { "min": 0.41, "max": 0.57 },
+      "clearCycle1": { "min": 0.28, "max": 0.43 },
+      "clearCycle2": { "min": 0.04, "max": 0.11 }
+    },
+    "forecast:build": {
+      "reachBoss1": { "min": 0.41, "max": 0.57 },
+      "clearCycle1": { "min": 0.29, "max": 0.44 },
+      "clearCycle2": { "min": 0.04, "max": 0.12 }
+    }
+  }
+}

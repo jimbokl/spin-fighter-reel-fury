@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 const root = process.cwd();
 const source = readFileSync(resolve(root, 'index.html'), 'utf8');
 const checkpointSource = readFileSync(resolve(root, 'public/run-checkpoint.js'), 'utf8');
+const manifest = JSON.parse(readFileSync(resolve(root, 'public/site.webmanifest'), 'utf8'));
 
 function between(start, end) {
   const from = source.indexOf(start);
@@ -17,8 +18,8 @@ function idsIn(section) {
   return [...section.matchAll(/\bid:'([^']+)'/g)].map(match => match[1]);
 }
 
-assert.match(source, /version:'2\.5\.0'/, 'v2.5.0 runtime contract is missing');
-assert.match(source, /id="bootShell" role="status" aria-live="polite" data-build="2\.5\.0"/, 'Independent boot surface is missing');
+assert.match(source, /version:'2\.6\.0'/, 'v2.6.0 runtime contract is missing');
+assert.match(source, /id="bootShell" role="status" aria-live="polite" data-build="2\.6\.0"/, 'Independent boot surface is missing');
 assert.match(source, /<script type="module">\s*\/\/ ═+\s*\/\/  SPIN FIGHTER:/, 'The game engine must be transformed by Vite');
 assert.match(source, /document\.readyState === 'loading'[\s\S]+DOMContentLoaded[\s\S]+else bootGame\(\)/, 'Late legacy bundles must boot after DOMContentLoaded');
 assert.match(source, /recovered_boot:Boolean\(recoveredBootError\)/, 'Recovered boot failures must reach local telemetry');
@@ -26,6 +27,8 @@ assert.ok(!source.includes('?.'), 'Optional chaining can break older Telegram An
 assert.ok(!source.includes('??'), 'Nullish coalescing can break older Telegram Android WebViews');
 assert.ok(!source.includes("call('requestFullscreen')"), 'The Mini App must stay in Telegram standard view');
 assert.ok(!source.includes("call('lockOrientation')"), 'The Mini App must not lock orientation in standard view');
+assert.notEqual(manifest.display, 'fullscreen', 'Installed web app must not force fullscreen mode');
+assert.ok(!Object.hasOwn(manifest, 'orientation'), 'Installed web app must not lock orientation');
 assert.match(source, /id="demoOfferCard"/, 'The AdCombo demo placement is missing');
 assert.ok(source.indexOf('id="restartBtn"') < source.indexOf('id="demoOfferCard"'), 'Game progression CTA must precede the demo offer');
 assert.match(source, /--app-viewport-height/, 'Telegram viewport height synchronization is missing');
@@ -70,11 +73,16 @@ assert.match(source, /html\.effects-lite \.collision-zone\.clash \.collision-lin
 assert.match(source, /const APP_ACTIVITY =/, 'Unified Telegram and page activity gate is missing');
 assert.match(source, /const ORIENTATION_BLOCKED =/, 'Compact landscape must suspend app-owned work');
 assert.match(source, /data-app-active/, 'Inactive CSS animation pause is missing');
-assert.match(source, /this\.scheduleNext\(LITE_EFFECTS \? 50 : 0\)/, 'Canvas effects must use a truly paced low-power wake');
+assert.match(source, /const MOTION_FPS = LITE_EFFECTS \? 24 : 60;/, 'Mobile reel motion must be capped at 24 fps');
+assert.match(source, /const FX_FRAME_MS = LITE_EFFECTS \? 67 : 0;/, 'Mobile effects must be capped near 15 fps');
+assert.match(source, /this\.scheduleNext\(FX_FRAME_MS\)/, 'Canvas effects must use a truly paced low-power wake');
 assert.match(source, /if \(delay > 4\) this\.timer = setTimeout\(request, delay\)/, 'Reel scheduler must sleep between low-power frames');
 assert.match(source, /this\.app\.onEvent\('deactivated'/, 'Telegram deactivation must stop app-owned work');
 assert.match(source, /Sfx\.suspend\(\)/, 'Inactive Mini App must suspend Web Audio');
 assert.match(source, /if \(!APP_ACTIVITY\.active \|\| !this\.enabled \|\| !this\.ctx\) return;/, 'Sound generation must stop for an inactive Mini App');
+assert.match(source, /const SOUND_PREF_KEY = 'spin-fighter:sound:v1';/, 'Sound preference must persist between launches');
+assert.match(source, /if \(this\.enabled && APP_ACTIVITY\.active && this\.ctx && this\.ctx\.state === 'suspended'\)/, 'Muted audio must never wake its AudioContext');
+assert.match(source, /this\.noiseBuffer = this\.ctx\.createBuffer\(1, sampleRate, sampleRate\)/, 'Hit noise must reuse one audio buffer');
 assert.match(source, /if \(!this\.autoSpin \|\| this\.gameOver \|\| !APP_ACTIVITY\.active \|\| \(guide && guide\.classList\.contains\('show'\)\)\) return;/, 'Autospin must not schedule work while the Mini App is inactive or the guide is open');
 assert.match(source, /applyAutoStance\(\)/, 'Autospin must choose a survivable stance');
 assert.match(source, /autoCorrect\(\)/, 'Autospin must correct an obviously weak line');
@@ -87,6 +95,14 @@ assert.match(source, /slot < 5/, 'Mobile reel window must stay at five cells');
 assert.match(source, /\.stance-row \{\s*display:grid; grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/, 'Compact stance controls must use a bounded five-column grid');
 assert.match(source, /\.reel-control-row \{\s*display:grid; grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/, 'Compact reel controls must use a bounded six-column grid');
 assert.match(source, /updateAccessibleLine\(centerIdx\)/, 'Each reel must announce one consolidated visible line');
+assert.match(source, /gameplayTarget\.closest\('button, \[href\], input, select, textarea, summary'\)/, 'Gameplay hotkeys must not steal native button and checkbox activation');
+assert.match(source, /const CAMP_REST_FLOOR = \.65;/, 'Free camp rest must guarantee the calibrated recovery floor');
+assert.match(source, /const CAMP_HEAL_COST = 4;/, 'Every first-stage winner must be able to afford the optional camp heal');
+assert.match(source, /const CAMP_REROLL_BASE_COST = 4;/, 'Campaign harness needs the production reroll base cost');
+assert.match(source, /const CAMP_REROLL_STEP_COST = 3;/, 'Campaign harness needs the production reroll step cost');
+assert.match(source, /const CAMP_SALVAGE_REWARD = 2;/, 'Campaign harness needs the production salvage reward');
+assert.match(source, /Telemetry\.track\('camp_heal'/, 'Camp healing must be measurable');
+assert.match(source, /Telemetry\.track\('loot_rerolled'/, 'Loot rerolls must be measurable');
 
 const symbolSection = between('const SYMBOLS = {', 'const FAM_COLOR');
 const symbolIds = [...symbolSection.matchAll(/^\s{2}([A-Za-z][A-Za-z0-9]*):\s*\{/gm)].map(match => match[1]);

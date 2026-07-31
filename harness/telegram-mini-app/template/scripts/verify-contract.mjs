@@ -273,6 +273,7 @@ function assertPerformanceContract(root, corpus, indexHtml, sourceMode) {
     assert.match(moduleSource, /export function createPerformanceController\s*\(/, 'Missing performance controller');
     assert.match(moduleSource, /createActiveTask\s*\(/, 'Missing lifecycle-aware periodic task scheduler');
     assert.match(moduleSource, /registerActivityResource\s*\(/, 'Missing media/network resource lifecycle registry');
+    assert.match(moduleSource, /registerAudioContext\s*\(/, 'Missing lifecycle-aware muted AudioContext registry');
     assert.match(moduleSource, /setMode\s*\(/, 'Missing runtime battery-mode override');
 
     const applicationSources = walk(resolve(root, 'src')).filter(path => {
@@ -316,6 +317,7 @@ function assertPerformanceContract(root, corpus, indexHtml, sourceMode) {
   assert.match(corpus, /isVersionAtLeast/, 'Bot API 8.0 lifecycle and safe-area APIs must be feature-gated');
   assert.match(corpus, /data-performance-class/, 'Missing CSS performance profile hook');
   assert.match(corpus, /data-app-active/, 'Missing inactive CSS pause hook');
+  assert.match(corpus, /registerAudioContext/, 'Missing muted AudioContext lifecycle helper');
   assert.match(corpus, /\.scheduler/, 'Missing progressive browser scheduler detection');
   assert.match(corpus, /\.yield/, 'Missing progressive scheduler.yield support');
   assert.match(corpus, /setTimeout/, 'Missing old-WebView scheduling fallback');
@@ -349,6 +351,9 @@ function readPerformanceBudget(root) {
     'maxCssBytes',
     'maxImageBytes',
     'maxTotalImageBytes',
+    'maxFaviconBytes',
+    'maxAppleTouchIconBytes',
+    'maxManifestIconBytes',
     'maxFontBytes',
     'maxAudioBytes',
     'maxVideoBytes',
@@ -360,7 +365,57 @@ function readPerformanceBudget(root) {
   return budget;
 }
 
-function assertPerformanceBudget(root, files) {
+function htmlAttribute(tag, name) {
+  const match = new RegExp('\\b' + name + '\\s*=\\s*(["\\\'])(.*?)\\1', 'i').exec(tag);
+  return match ? match[2] : '';
+}
+
+function referencedLocalFile(root, baseDirectory, raw) {
+  if (!raw || isRemoteOrInline(raw)) return null;
+  const clean = raw.split(/[?#]/)[0];
+  if (!clean || /[{}$]/.test(clean)) return null;
+  const target = resolve(baseDirectory, decodeURIComponent(clean));
+  assert.ok(isInside(root, target), `Icon reference escapes the Pages artifact: ${raw}`);
+  assert.ok(existsSync(target), `Referenced icon is missing: ${raw}`);
+  return target;
+}
+
+function assertIconPerformanceBudget(root, indexHtml, budget) {
+  const totals = { favicon: 0, appleTouch: 0, manifest: 0 };
+
+  function check(path, budgetKey, role) {
+    if (!path) return;
+    const bytes = statSync(path).size;
+    totals[role] += bytes;
+    assert.ok(
+      bytes <= budget[budgetKey],
+      `${relative(root, path)} exceeds ${budgetKey} (${bytes} > ${budget[budgetKey]})`
+    );
+  }
+
+  for (const match of indexHtml.matchAll(/<link\b[^>]*>/gi)) {
+    const tag = match[0];
+    const relations = htmlAttribute(tag, 'rel').toLowerCase().split(/\s+/).filter(Boolean);
+    const href = htmlAttribute(tag, 'href');
+    const path = referencedLocalFile(root, root, href);
+    if (relations.includes('icon')) check(path, 'maxFaviconBytes', 'favicon');
+    if (relations.includes('apple-touch-icon')) {
+      check(path, 'maxAppleTouchIconBytes', 'appleTouch');
+    }
+  }
+
+  const manifestPath = [resolve(root, 'site.webmanifest'), resolve(root, 'public/site.webmanifest')].find(existsSync);
+  if (manifestPath) {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    for (const icon of manifest.icons || []) {
+      const path = referencedLocalFile(root, dirname(manifestPath), icon && icon.src);
+      check(path, 'maxManifestIconBytes', 'manifest');
+    }
+  }
+  return totals;
+}
+
+function assertPerformanceBudget(root, files, indexHtml) {
   const budget = readPerformanceBudget(root);
   const runtimeFiles = files.filter(path => extname(path).toLowerCase() !== '.map');
   const totals = { html: 0, javascript: 0, css: 0, images: 0, fonts: 0, audio: 0, video: 0, wasm: 0, total: 0 };
@@ -399,6 +454,7 @@ function assertPerformanceBudget(root, files) {
   assert.ok(totals.css <= budget.maxCssBytes, `CSS exceeds budget (${totals.css} > ${budget.maxCssBytes})`);
   assert.ok(totals.images <= budget.maxTotalImageBytes, `Images exceed budget (${totals.images} > ${budget.maxTotalImageBytes})`);
   assert.ok(totals.total <= budget.maxTotalBytes, `Artifact exceeds budget (${totals.total} > ${budget.maxTotalBytes})`);
+  totals.icons = assertIconPerformanceBudget(root, indexHtml, budget);
   return totals;
 }
 
@@ -512,7 +568,7 @@ export function verifyDist(distDirectory) {
   assertPerformanceContract(root, corpus, indexHtml, false);
   assertManifest(root, true);
 
-  const budget = assertPerformanceBudget(root, allFiles);
+  const budget = assertPerformanceBudget(root, allFiles, indexHtml);
 
   return { root, files: allFiles.length, budget };
 }

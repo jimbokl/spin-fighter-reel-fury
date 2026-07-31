@@ -149,6 +149,11 @@ window.__SPIN_BALANCE_INTERNALS__ = {
   ENEMY_ROSTER:ENEMY_ROSTER,
   RARITIES:RARITIES,
   LOOT_ITEMS:LOOT_ITEMS,
+  CAMP_REST_FLOOR:CAMP_REST_FLOOR,
+  CAMP_HEAL_COST:CAMP_HEAL_COST,
+  CAMP_REROLL_BASE_COST:CAMP_REROLL_BASE_COST,
+  CAMP_REROLL_STEP_COST:CAMP_REROLL_STEP_COST,
+  CAMP_SALVAGE_REWARD:CAMP_SALVAGE_REWARD,
   Sfx:Sfx,
   Fx:Fx,
   TelegramBridge:TelegramBridge
@@ -167,7 +172,7 @@ function silencePresentation(runtime) {
   for (const method of ['impact','selection','notification']) runtime.TelegramBridge[method] = noop;
 }
 
-export function loadProductionEngine(root = PROJECT_ROOT) {
+export function loadProductionEngine(root = PROJECT_ROOT, options = {}) {
   const indexPath = resolve(root, 'index.html');
   const html = readFileSync(indexPath, 'utf8');
   const engineSource = extractEngine(html);
@@ -182,7 +187,7 @@ export function loadProductionEngine(root = PROJECT_ROOT) {
 
   const runtime = sandbox.__SPIN_BALANCE_INTERNALS__;
   assert.ok(runtime && runtime.Game && runtime.createGameRng, 'Injected production balance exports are unavailable');
-  silencePresentation(runtime);
+  if (options.silencePresentation !== false) silencePresentation(runtime);
   return {
     root,
     indexPath,
@@ -383,11 +388,14 @@ export function snapshotDuel(game) {
 }
 
 export function runDuel(engine, options = {}) {
-  const policyName = options.policy || 'auto';
+  const game = createHeadlessDuel(engine, options);
+  return playHeadlessBattle(game, options.policy || 'auto', options.maxRounds);
+}
+
+export function playHeadlessBattle(game, policyName = 'auto', maxRoundsValue = 60) {
   const policy = POLICIES[policyName];
   assert.ok(policy, `Unknown balance policy: ${policyName}`);
-  const maxRounds = Math.max(1, Math.round(Number(options.maxRounds) || 60));
-  const game = createHeadlessDuel(engine, options);
+  const maxRounds = Math.max(1, Math.round(Number(maxRoundsValue) || 60));
   game.autoSpin = policyName === 'auto';
 
   while (!game.gameOver && game.round <= maxRounds) {

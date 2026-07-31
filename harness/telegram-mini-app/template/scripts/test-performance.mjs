@@ -243,6 +243,95 @@ assert.equal(timers.size, 0);
 activityController.destroy();
 assert.equal(resourcePauses, 2, 'Destroy must pause live registered resources');
 
+let audioResumes = 0;
+let audioSuspends = 0;
+const fakeAudioContext = {
+  state: 'running',
+  resume() {
+    audioResumes += 1;
+    this.state = 'running';
+    return Promise.resolve();
+  },
+  suspend() {
+    audioSuspends += 1;
+    this.state = 'suspended';
+    return Promise.resolve();
+  }
+};
+const audioController = createPerformanceController({ performanceMode: 'balanced' });
+audioController.init();
+assert.throws(
+  () => audioController.registerAudioContext({}),
+  /AudioContext-like/,
+  'Audio helper must reject objects without resume/suspend'
+);
+const audioResource = audioController.registerAudioContext(fakeAudioContext);
+await audioResource.whenSettled();
+assert.equal(audioResumes, 0, 'Registering muted audio must never resume its AudioContext');
+assert.equal(audioSuspends, 1, 'Registering muted running audio must suspend it');
+assert.equal(audioResource.getState().enabled, false);
+
+await audioResource.setEnabled(true);
+assert.equal(audioResumes, 1, 'Enabling audio while active must resume once');
+assert.equal(audioResource.getState().active, true);
+audioController.setTelegramActive(false);
+await audioResource.whenSettled();
+assert.equal(audioSuspends, 2, 'Telegram deactivated must suspend enabled audio');
+assert.equal(audioResource.getState().active, false);
+audioController.setTelegramActive(true);
+await audioResource.whenSettled();
+assert.equal(audioResumes, 2, 'Telegram activated must resume enabled audio once');
+
+audioController.setTelegramActive(false);
+audioController.setTelegramActive(true);
+await audioResource.whenSettled();
+assert.equal(audioSuspends, 3, 'A same-tick lifecycle pause must still suspend enabled audio');
+assert.equal(audioResumes, 3, 'Audio may resume after that pause only because it remains enabled');
+
+await audioResource.setEnabled(false);
+assert.equal(audioSuspends, 4, 'Muting active audio must suspend it');
+audioController.setTelegramActive(false);
+audioController.setTelegramActive(true);
+await audioResource.whenSettled();
+assert.equal(audioResumes, 3, 'Lifecycle restore must not resume muted audio');
+await audioResource.destroy();
+assert.throws(() => audioResource.setEnabled(true), /destroyed/);
+audioController.destroy();
+
+let pendingResume = null;
+let racingResumes = 0;
+let racingSuspends = 0;
+const racingAudioContext = {
+  state: 'suspended',
+  resume() {
+    var context = this;
+    racingResumes += 1;
+    return new Promise(resolve => {
+      pendingResume = function () {
+        context.state = 'running';
+        resolve();
+      };
+    });
+  },
+  suspend() {
+    racingSuspends += 1;
+    this.state = 'suspended';
+    return Promise.resolve();
+  }
+};
+const racingController = createPerformanceController({ performanceMode: 'balanced' });
+racingController.init();
+const racingAudio = racingController.registerAudioContext(racingAudioContext, { enabled: true });
+await Promise.resolve();
+assert.equal(racingResumes, 1, 'Enabled active audio must begin its resume transition');
+racingController.setTelegramActive(false);
+pendingResume();
+await racingAudio.whenSettled();
+assert.equal(racingSuspends, 1, 'A deactivation racing a pending resume must finish suspended');
+assert.equal(racingAudioContext.state, 'suspended');
+await racingAudio.destroy();
+racingController.destroy();
+
 motionPreference.matches = true;
 const reducedOverrideController = createPerformanceController({ performanceMode: 'high' });
 reducedOverrideController.init();
@@ -302,4 +391,4 @@ fallbackLoopB.stop();
 fallbackController.destroy();
 assert.equal(timers.size, 0);
 
-console.log('Performance contract verified: paced frames, coalesced active tasks, resource pause and fallback are deterministic.');
+console.log('Performance contract verified: paced frames, coalesced tasks, muted audio lifecycle and fallback are deterministic.');

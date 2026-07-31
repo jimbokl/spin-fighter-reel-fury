@@ -22,12 +22,12 @@
 <link rel="canonical" href="https://jimbokl.github.io/spin-fighter-reel-fury/">
 <meta property="og:url" content="https://jimbokl.github.io/spin-fighter-reel-fury/">
 <meta property="og:image:secure_url" content="https://jimbokl.github.io/spin-fighter-reel-fury/og.png">
-<link rel="icon" type="image/png" href="./icon.png">
-<link rel="apple-touch-icon" href="./icon.png">
+<link rel="icon" type="image/png" sizes="96x96" href="./favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <link rel="manifest" href="./site.webmanifest">
 <style>
 /* ═══════════════════════════════════════════════════════════
-   SPIN FIGHTER: REEL FURY — v2.5 «Resilient Arena»
+   SPIN FIGHTER: REEL FURY — v2.6 «Cool Arena»
    Тёмное неоновое казино · золото, дым и электричество
    ═══════════════════════════════════════════════════════════ */
 :root {
@@ -1313,7 +1313,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
 </style>
 </head>
 <body>
-<div class="boot-shell" id="bootShell" role="status" aria-live="polite" data-build="2.5.0">
+<div class="boot-shell" id="bootShell" role="status" aria-live="polite" data-build="2.6.0">
   <div class="boot-card">
     <div class="boot-logo">Spin Fighter</div>
     <div class="boot-sub">Reel Fury</div>
@@ -1321,7 +1321,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
     <div class="boot-message" id="bootMessage">Загружаю арену…</div>
     <div class="boot-help" id="bootHelp">Повтори запуск. Если ошибка вернётся — обнови Telegram и Android System WebView.</div>
     <button class="boot-retry" id="bootRetry" type="button">Повторить запуск</button>
-    <div class="boot-build">BUILD <span id="bootBuild">2.5.0</span></div>
+    <div class="boot-build">BUILD <span id="bootBuild">2.6.0</span></div>
   </div>
 </div>
 <script>
@@ -1549,7 +1549,7 @@ html[data-app-active="false"] *::after { animation-play-state:paused !important;
       <div class="camp-actions" aria-label="Услуги между боями">
         <button class="btn camp-action" id="rerollLootBtn" type="button">↻ Новый лут · 4 🪙</button>
         <button class="btn camp-action" id="salvageLootBtn" type="button">Разобрать витрину · +2 🪙</button>
-        <button class="btn camp-action" id="campHealBtn" type="button">✚ Перевязка · 6 🪙</button>
+        <button class="btn camp-action" id="campHealBtn" type="button">✚ Перевязка · 4 🪙</button>
       </div>
       <div class="camp-hint" id="campHint" aria-live="polite">Монеты можно потратить перед следующим боем</div>
     </div>
@@ -1695,6 +1695,8 @@ const LOW_POWER_DEVICE = Boolean(
   (navigator.deviceMemory && navigator.deviceMemory <= 4)
 );
 const LITE_EFFECTS = REDUCED || COMPACT_VIEW || TELEGRAM_MOBILE || LOW_POWER_DEVICE;
+const MOTION_FPS = LITE_EFFECTS ? 24 : 60;
+const FX_FRAME_MS = LITE_EFFECTS ? 67 : 0;
 if (LITE_EFFECTS) document.documentElement.classList.add('effects-lite');
 const APP_ACTIVITY = {
   active:!document.hidden && !ORIENTATION_BLOCKED.matches,
@@ -1733,6 +1735,7 @@ const CONFIG = window.SPIN_FIGHTER_CONFIG || {};
 const TELEMETRY_KEY = 'spin-fighter:telemetry:v1';
 const ATTRIBUTION_KEY = 'spin-fighter:attribution:v1';
 const RUN_CHECKPOINT_KEY = 'spin-fighter:run-checkpoint:v1';
+const SOUND_PREF_KEY = 'spin-fighter:sound:v1';
 
 function clampInt(value, min, max, fallback) {
   const number = Number(value);
@@ -2169,6 +2172,11 @@ const LOOT_ITEMS = [
 ];
 
 const SLOT_NAMES = { gloves:'Перчатки', boots:'Обувь', guard:'Защита', charm:'Талисман' };
+const CAMP_REST_FLOOR = .65;
+const CAMP_HEAL_COST = 4;
+const CAMP_REROLL_BASE_COST = 4;
+const CAMP_REROLL_STEP_COST = 3;
+const CAMP_SALVAGE_REWARD = 2;
 const PROFILE_KEY = 'spin-fighter:reel-fury:v2';
 const RESULT_IQ = window.SpinFighterResultIntelligence;
 const RUN_CHECKPOINT = window.SpinFighterRunCheckpoint;
@@ -2176,10 +2184,15 @@ const RUN_CHECKPOINT = window.SpinFighterRunCheckpoint;
 // ═══════════════════════════════════════════════════════
 //  ЗВУК — процедурный WebAudio, без внешних файлов
 // ═══════════════════════════════════════════════════════
+function readSoundPreference() {
+  try { return localStorage.getItem(SOUND_PREF_KEY) !== 'off'; }
+  catch (_) { return true; }
+}
+
 const Sfx = {
-  ctx:null, enabled:true, master:null, lastTickAt:0,
+  ctx:null, enabled:readSoundPreference(), master:null, noiseBuffer:null, lastTickAt:0,
   init() {
-    if (this.ctx) return;
+    if (this.ctx || !this.enabled) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) { this.enabled = false; return; }
@@ -2187,10 +2200,14 @@ const Sfx = {
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.3;
       this.master.connect(this.ctx.destination);
+      const sampleRate = Math.max(8000, this.ctx.sampleRate || 44100);
+      this.noiseBuffer = this.ctx.createBuffer(1, sampleRate, sampleRate);
+      const noise = this.noiseBuffer.getChannelData(0);
+      for (let i = 0; i < noise.length; i++) noise[i] = Math.random() * 2 - 1;
     } catch(e) { this.enabled = false; }
   },
   resume() {
-    if (APP_ACTIVITY.active && this.ctx && this.ctx.state === 'suspended') {
+    if (this.enabled && APP_ACTIVITY.active && this.ctx && this.ctx.state === 'suspended') {
       const resumed = this.ctx.resume();
       if (resumed && typeof resumed.catch === 'function') resumed.catch(function() {});
     }
@@ -2216,20 +2233,20 @@ const Sfx = {
     osc.start(t); osc.stop(t + dur + 0.02);
   },
   noise(dur, vol=0.25, filterFreq=1200, delay=0) {
-    if (!APP_ACTIVITY.active || !this.enabled || !this.ctx) return;
+    if (!APP_ACTIVITY.active || !this.enabled || !this.ctx || !this.noiseBuffer) return;
     const t = this.ctx.currentTime + delay;
-    const len = Math.floor(this.ctx.sampleRate * dur);
-    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random()*2-1) * (1 - i/len);
-    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const duration = Math.max(.02, Math.min(.8, Number(dur) || .1));
+    const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuffer;
     const flt = this.ctx.createBiquadFilter();
     flt.type = 'lowpass'; flt.frequency.setValueAtTime(filterFreq, t);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(.008, duration / 3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
     src.connect(flt); flt.connect(g); g.connect(this.master);
-    src.start(t);
+    const maxOffset = Math.max(0, this.noiseBuffer.duration - duration - .01);
+    src.start(t, maxOffset ? Math.random() * maxOffset : 0, duration);
+    src.stop(t + duration + .02);
   },
   click()    { this.tone(1400, .04, 'square', .07, 900); },
   lever()    { this.noise(.18, .18, 900); this.tone(180, .22, 'sawtooth', .12, 90); },
@@ -2254,7 +2271,8 @@ const Sfx = {
   lose()     { [392,330,262,196].forEach((f,i)=>this.tone(f, .6, 'sawtooth', .13, null, i*.15)); },
   toggle() {
     this.enabled = !this.enabled;
-    if (this.enabled) { this.resume(); this.click(); }
+    try { localStorage.setItem(SOUND_PREF_KEY, this.enabled ? 'on' : 'off'); } catch (_) {}
+    if (this.enabled) { this.init(); this.resume(); this.click(); }
     else this.suspend();
     return this.enabled;
   }
@@ -2360,7 +2378,7 @@ const Fx = {
     this.raf = 0;
     if (!this.running) return;
     if (!APP_ACTIVITY.active) { this.pause(); return; }
-    const elapsed = this.lastFrame ? Math.min(100, Math.max(1, now - this.lastFrame)) : (LITE_EFFECTS ? 50 : 16.667);
+    const elapsed = this.lastFrame ? Math.min(100, Math.max(1, now - this.lastFrame)) : (LITE_EFFECTS ? FX_FRAME_MS : 16.667);
     const frameScale = elapsed / 16.667;
     this.lastFrame = now;
     const c = this.ctx;
@@ -2408,15 +2426,15 @@ const Fx = {
     }
     c.globalCompositeOperation = 'source-over';
     if (APP_ACTIVITY.active && (this.dust.length || this.parts.length)) {
-      this.scheduleNext(LITE_EFFECTS ? 50 : 0);
+      this.scheduleNext(FX_FRAME_MS);
     } else {
       this.running = false;
     }
   }
 };
 
-// Один общий rAF для всех шести барабанов. В мобильном WebView обновляем
-// анимацию максимум 30 раз/с и полностью останавливаем её в скрытой вкладке.
+  // Один общий rAF для всех шести барабанов. В мобильном WebView обновляем
+  // анимацию максимум 24 раза/с и полностью останавливаем её в скрытой вкладке.
 const MotionFrame = {
   jobs:new Set(), raf:0, timer:0, lastTick:0,
   add(callback) {
@@ -2440,7 +2458,7 @@ const MotionFrame = {
   },
   ensure() {
     if (this.raf || this.timer || !APP_ACTIVITY.active || !this.jobs.size) return;
-    const interval = LITE_EFFECTS ? (1000 / 30) : 0;
+    const interval = LITE_EFFECTS ? (1000 / MOTION_FPS) : 0;
     const elapsed = this.lastTick ? performance.now() - this.lastTick : interval;
     const delay = interval ? Math.max(0, interval - elapsed) : 0;
     const request = () => {
@@ -2454,7 +2472,7 @@ const MotionFrame = {
   tick(now) {
     this.raf = 0;
     if (!APP_ACTIVITY.active) return;
-    const interval = LITE_EFFECTS ? (1000 / 30) : 0;
+    const interval = LITE_EFFECTS ? (1000 / MOTION_FPS) : 0;
     if (interval && this.lastTick && now - this.lastTick < interval - 1) { this.ensure(); return; }
     this.lastTick = now;
     const queue = Array.from(this.jobs);
@@ -2577,8 +2595,8 @@ class ReelView {
     this.spinning = true;
     const start = performance.now();
     const from = this.offset;
-    // Минимум 4 полных оборота + доводка до цели
-    const loops = 4 + Math.floor(Math.random()*2);
+    // В battery mode короче держим GPU активным, не меняя игровой RNG/результат.
+    const loops = (LITE_EFFECTS ? 3 : 4) + Math.floor(Math.random()*2);
     let delta = (targetIdx - (from % this.len) + this.len) % this.len;
     const total = loops * this.len + delta;
     let prevOffset = from;
@@ -2628,7 +2646,7 @@ class ReelView {
     const from = this.offset;
     const to = from + (dir === 'up' ? -1 : 1);
     const start = performance.now();
-    const dur = 260;
+    const dur = LITE_EFFECTS ? 180 : 260;
     const step = (now) => {
       const t = Math.min(1, (now - start) / dur);
       const e = t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2;
@@ -3191,7 +3209,7 @@ class Game {
     this.player = this.createFighter(this.playerChar, true);
     this.enemy  = this.createFighter(this.enemyChar, false);
     if (carry) {
-      const floorHp = Math.ceil(this.player.maxHp * .55);
+      const floorHp = Math.ceil(this.player.maxHp * CAMP_REST_FLOOR);
       const healed = Math.max(floorHp, carry.hp) + Math.ceil(this.player.maxHp * .20) + this.gearStats.healAfterFight + (carry.campHealBonus || 0);
       this.player.hp = Math.min(this.player.maxHp, healed);
       this.player.ultimate = Math.min(50, (carry.ultimate || 0) + this.gearStats.startUlt);
@@ -3376,20 +3394,20 @@ class Game {
           Fx.burst(rect.x, rect.y, { count:14, color:'232,193,99', speed:2.6, lift:1, size:2 });
         });
       }
-      this.scheduleAutoAction(560);
+      this.scheduleAutoAction(LITE_EFFECTS ? 380 : 560);
     };
     const markDone = () => { if (++doneCount === 6) finishAll(); };
 
     for (let r = 0; r < 3; r++) {
       const view = r < 3 ? this.pViews[r] : null;
-      const dur = 1000 + r * 480;
+      const dur = LITE_EFFECTS ? 680 + r * 250 : 1000 + r * 480;
       const held = heldBefore[r];
 
       // Барабан игрока
       if (held) {
         // Удержанный барабан только слегка «дышит»
         view.el.classList.add('landed');
-        setTimeout(() => view.el.classList.remove('landed'), 340);
+        setTimeout(() => view.el.classList.remove('landed'), LITE_EFFECTS ? 140 : 340);
         setTimeout(markDone, REDUCED ? 0 : dur);
       } else {
         view.el.classList.add('spinning');
@@ -3399,23 +3417,24 @@ class Game {
           Sfx.reelStop(r);
           const p = this.rel(view.el);
           Fx.burst(p.x, p.y + 8, { count:9, color:'232,193,99', speed:2.2, lift:.5, size:1.8 });
-          setTimeout(() => view.el.classList.remove('landed'), 340);
+          setTimeout(() => view.el.classList.remove('landed'), LITE_EFFECTS ? 140 : 340);
           markDone();
         });
       }
 
       // Барабан противника (чуть быстрее)
       const ev = this.eViews[r];
+      const enemyDuration = LITE_EFFECTS ? 600 + r * 225 : 880 + r * 430;
       if (eHeldBefore[r]) {
         ev.el.classList.add('landed');
-        setTimeout(() => ev.el.classList.remove('landed'), 340);
-        setTimeout(markDone, REDUCED ? 0 : (880 + r * 430));
+        setTimeout(() => ev.el.classList.remove('landed'), LITE_EFFECTS ? 140 : 340);
+        setTimeout(markDone, REDUCED ? 0 : enemyDuration);
       } else {
         ev.el.classList.add('spinning');
-        ev.spinTo(eIdx[r], 880 + r * 430, null, () => {
+        ev.spinTo(eIdx[r], enemyDuration, null, () => {
           ev.el.classList.remove('spinning');
           ev.el.classList.add('landed');
-          setTimeout(() => ev.el.classList.remove('landed'), 340);
+          setTimeout(() => ev.el.classList.remove('landed'), LITE_EFFECTS ? 140 : 340);
           markDone();
         });
       }
@@ -3655,11 +3674,11 @@ class Game {
       this.render();
 
       if (this.player.hp <= 0 || this.enemy.hp <= 0) { this.endGame(); return; }
-      if (slot < 2) setTimeout(() => runSlot(slot + 1), REDUCED ? 0 : 320);
-      else setTimeout(() => this.endRound(), REDUCED ? 0 : 420);
+      if (slot < 2) setTimeout(() => runSlot(slot + 1), REDUCED ? 0 : (LITE_EFFECTS ? 180 : 320));
+      else setTimeout(() => this.endRound(), REDUCED ? 0 : (LITE_EFFECTS ? 240 : 420));
     };
 
-    setTimeout(() => runSlot(0), REDUCED ? 0 : 260);
+    setTimeout(() => runSlot(0), REDUCED ? 0 : (LITE_EFFECTS ? 150 : 260));
   }
 
   endRound() {
@@ -3673,7 +3692,7 @@ class Game {
     setTimeout(() => this.el.round.classList.remove('bump'), 560);
     this.render();
     this.addEvent('system', `⏳ Раунд ${this.round}`);
-    this.scheduleAutoAction(950);
+    this.scheduleAutoAction(LITE_EFFECTS ? 650 : 950);
   }
 
   primaryAction() {
@@ -4728,7 +4747,7 @@ class Game {
     const nextGear = this.getGearStats();
     const nextMaxHp = CHARACTERS.reeves.hp + nextGear.maxHp;
     const carryHp = Math.min(nextMaxHp, this.player.hp);
-    const floorHp = Math.ceil(nextMaxHp * .55);
+    const floorHp = Math.ceil(nextMaxHp * CAMP_REST_FLOOR);
     const recoveredHp = Math.min(nextMaxHp,
       Math.max(floorHp, carryHp) + Math.ceil(nextMaxHp * .20) + nextGear.healAfterFight);
     return {
@@ -4743,18 +4762,18 @@ class Game {
     const healBtn = document.getElementById('campHealBtn');
     const hint = document.getElementById('campHint');
     if (!rerollBtn || !salvageBtn || !healBtn || !hint) return;
-    const rerollCost = 4 + this.rewardRerolls * 3;
+    const rerollCost = CAMP_REROLL_BASE_COST + this.rewardRerolls * CAMP_REROLL_STEP_COST;
     const canUseCamp = this.gameOver && this.lastResultWin;
     const healOffer = this.getCampHealOffer();
     rerollBtn.disabled = !canUseCamp || this.run.lootChosen || this.rewardRerolls >= 2 || this.run.coins < rerollCost;
     rerollBtn.textContent = this.rewardRerolls >= 2 ? '↻ Рероллы исчерпаны' : `↻ Новый лут · ${rerollCost} 🪙`;
     salvageBtn.disabled = !canUseCamp || this.run.lootChosen;
-    salvageBtn.textContent = 'Разобрать витрину · +2 🪙';
-    healBtn.disabled = !canUseCamp || !this.run.lootChosen || this.campHealUsed || healOffer.gain <= 0 || this.run.coins < 6;
+    salvageBtn.textContent = `Разобрать витрину · +${CAMP_SALVAGE_REWARD} 🪙`;
+    healBtn.disabled = !canUseCamp || !this.run.lootChosen || this.campHealUsed || healOffer.gain <= 0 || this.run.coins < CAMP_HEAL_COST;
     if (this.campHealUsed) healBtn.textContent = `✚ Следующий бой +${this.lastCampHealGain} HP`;
     else if (!this.run.lootChosen) healBtn.textContent = '✚ Сначала выбери трофей';
     else if (healOffer.gain <= 0) healBtn.textContent = '✚ HP уже восстановится';
-    else healBtn.textContent = `✚ +${healOffer.gain} HP · 6 🪙`;
+    else healBtn.textContent = `✚ +${healOffer.gain} HP · ${CAMP_HEAL_COST} 🪙`;
     hint.textContent = message || (this.run.lootChosen
       ? 'Перевязка показывает реальную прибавку к HP следующего боя'
       : 'Реролл меняет витрину; разбор сохраняет надетую экипировку');
@@ -4763,7 +4782,7 @@ class Game {
   }
 
   rerollLoot() {
-    const cost = 4 + this.rewardRerolls * 3;
+    const cost = CAMP_REROLL_BASE_COST + this.rewardRerolls * CAMP_REROLL_STEP_COST;
     if (!this.gameOver || !this.lastResultWin || this.run.lootChosen || this.rewardRerolls >= 2 || this.run.coins < cost) return;
     this.run.coins -= cost;
     this.player.coins = this.run.coins;
@@ -4773,13 +4792,14 @@ class Game {
     this.renderLootChoices();
     this.renderCampActions(`Новая витрина готова · списано ${cost} 🪙`);
     this.render();
+    Telemetry.track('loot_rerolled', { stage:this.run.stage, cost:cost, coins:this.run.coins, rerolls:this.rewardRerolls });
     Sfx.tick();
     TelegramBridge.selection();
   }
 
   salvageLoot() {
     if (!this.gameOver || !this.lastResultWin || this.run.lootChosen) return;
-    this.run.coins += 2;
+    this.run.coins += CAMP_SALVAGE_REWARD;
     this.player.coins = this.run.coins;
     this.run.lootChosen = true;
     this.lootResolution = 'salvaged';
@@ -4792,9 +4812,9 @@ class Game {
     const nextLabel = this.run.stage % 6 === 0 ? 'Начать новый круг' : 'Перейти к следующему бою';
     this.setRestartState(this.run.stage % 6 === 0 ? 'НОВЫЙ КРУГ' : 'СЛЕДУЮЩИЙ БОЙ', nextLabel, false);
     this.renderLoadout('resultLoadout');
-    this.renderCampActions('Витрина разобрана · +2 🪙 · экипировка сохранена');
-    this.addEvent('special', '🪙 Трофеи разобраны на 2 монеты');
-    Telemetry.track('loot_salvaged', { stage:this.run.stage, coins:this.run.coins });
+    this.renderCampActions(`Витрина разобрана · +${CAMP_SALVAGE_REWARD} 🪙 · экипировка сохранена`);
+    this.addEvent('special', `🪙 Трофеи разобраны на ${CAMP_SALVAGE_REWARD} монеты`);
+    Telemetry.track('loot_salvaged', { stage:this.run.stage, reward:CAMP_SALVAGE_REWARD, coins:this.run.coins });
     this.render();
     Sfx.tick();
     TelegramBridge.selection();
@@ -4803,15 +4823,16 @@ class Game {
 
   buyCampHeal() {
     const offer = this.getCampHealOffer();
-    if (!this.gameOver || !this.lastResultWin || !this.run.lootChosen || this.campHealUsed || offer.gain <= 0 || this.run.coins < 6) return;
-    this.run.coins -= 6;
+    if (!this.gameOver || !this.lastResultWin || !this.run.lootChosen || this.campHealUsed || offer.gain <= 0 || this.run.coins < CAMP_HEAL_COST) return;
+    this.run.coins -= CAMP_HEAL_COST;
     this.player.coins = this.run.coins;
     this.campHealBonus = offer.gain;
     this.lastCampHealGain = offer.gain;
     this.campHealUsed = true;
     this.saveCampCheckpoint();
-    this.renderCampActions(`Следующий бой: гарантированно +${offer.gain} HP · списано 6 🪙`);
+    this.renderCampActions(`Следующий бой: гарантированно +${offer.gain} HP · списано ${CAMP_HEAL_COST} 🪙`);
     this.render();
+    Telemetry.track('camp_heal', { stage:this.run.stage, cost:CAMP_HEAL_COST, gain:offer.gain, coins:this.run.coins });
     Sfx.heal();
     TelegramBridge.notification('success');
   }
@@ -5216,11 +5237,16 @@ class Game {
     });
 
     const soundBtn = document.getElementById('soundBtn');
+    const syncSoundButton = () => {
+      soundBtn.textContent = Sfx.enabled ? '🔊' : '🔇';
+      soundBtn.setAttribute('aria-pressed', String(Sfx.enabled));
+      soundBtn.setAttribute('aria-label', Sfx.enabled ? 'Выключить звук' : 'Включить звук');
+    };
+    syncSoundButton();
     soundBtn.addEventListener('click', () => {
-      const enabled = Sfx.toggle();
-      soundBtn.textContent = enabled ? '🔊' : '🔇';
-      soundBtn.setAttribute('aria-pressed', String(enabled));
-      soundBtn.setAttribute('aria-label', enabled ? 'Выключить звук' : 'Включить звук');
+      Sfx.toggle();
+      syncSoundButton();
+      Telemetry.track('sound_toggle', { enabled:Sfx.enabled });
     });
 
     // Горячие клавиши
@@ -5286,6 +5312,10 @@ class Game {
         }
         return;
       }
+      const gameplayTarget = e.target;
+      const gameplayInteractive = gameplayTarget && gameplayTarget.closest &&
+        gameplayTarget.closest('button, [href], input, select, textarea, summary');
+      if (gameplayInteractive) return;
       switch (e.code) {
         case 'Space':      e.preventDefault(); this.primaryAction(); break;
         case 'Enter':      e.preventDefault(); this.resolve(); break;
@@ -5307,14 +5337,23 @@ class Game {
 
 // Небольшой read-only контракт для smoke-тестов и проверки баланса.
 window.__SPIN_FIGHTER_V2__ = {
-  version:'2.5.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
+  version:'2.6.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
   enemies:ENEMY_ROSTER, loot:LOOT_ITEMS, rarities:RARITIES,
   resultIntelligence:RESULT_IQ, runCheckpoint:RUN_CHECKPOINT,
+  campaign:{
+    restFloor:CAMP_REST_FLOOR,
+    healCost:CAMP_HEAL_COST,
+    rerollBaseCost:CAMP_REROLL_BASE_COST,
+    rerollStepCost:CAMP_REROLL_STEP_COST,
+    salvageReward:CAMP_SALVAGE_REWARD
+  },
   performance:{
     batteryMode:LITE_EFFECTS,
     telegramPerformanceClass:TELEGRAM_PERFORMANCE_CLASS,
-    motionFps:LITE_EFFECTS ? 30 : 60,
-    fxFrameMs:LITE_EFFECTS ? 50 : 0,
+    motionFps:MOTION_FPS,
+    fxFrameMs:FX_FRAME_MS,
+    audioSleepsWhenMuted:true,
+    reusableNoiseBuffer:true,
     zeroActivityLifecycle:true
   }
 };
@@ -5359,7 +5398,7 @@ function bootGame() {
     } catch (_) {}
     if (typeof window.__spinMarkReady === 'function') window.__spinMarkReady();
     Telemetry.track('game_ready', {
-      build:'2.5.0', boot_ms:bootMs,
+      build:'2.6.0', boot_ms:bootMs,
       recovered_boot:Boolean(recoveredBootError), boot_error:recoveredBootError
     });
   } catch (error) {

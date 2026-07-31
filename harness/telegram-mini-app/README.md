@@ -53,7 +53,8 @@ npm run verify
 - объединяет частые viewport/resize события в один пересчёт на кадр;
 - прекращает собственные кадры при Telegram `deactivated`, `document.hidden`, `pagehide` и `freeze`;
 - объединяет polling/periodic work в один lifecycle-aware timer через `createActiveTask()`;
-- синхронно ставит на паузу audio/video/socket/worker/sensors через `registerActivityResource()`;
+- управляет Web Audio через `registerAudioContext()`: muted context не возобновляется, lifecycle всегда ставит enabled context на паузу;
+- синхронно ставит на паузу video/socket/worker/sensors через `registerActivityResource()`;
 - позволяет включить пользовательский battery saver через `setMode('low')` без перезагрузки;
 - предоставляет `yieldToMain()` с `scheduler.yield()` и fallback для старых WebView.
 
@@ -76,6 +77,21 @@ loop.stop();
 loop.destroy();
 ```
 
+Web Audio регистрируйте после user gesture и включайте явно:
+
+```js
+var audioContext = new AudioContext();
+var audio = window.TelegramMiniAppHarness.performance.registerAudioContext(audioContext, {
+  enabled: false
+});
+
+audio.setEnabled(true);  // resume только в active Mini App
+audio.setEnabled(false); // немедленный suspend; lifecycle не оживит muted context
+audio.destroy();
+```
+
+Переходы сериализованы: если `deactivated` пришёл во время pending `resume()`, итоговым состоянием всё равно будет suspended. При старте muted не создавайте сам `AudioContext` до первого включения звука.
+
 `destroy()` у controller, bridge и отдельного loop — terminal operation. Повторно не запускайте уничтоженный экземпляр; создайте новый. Это не даёт «оживить» объект без lifecycle-listeners и получить скрытую фоновую работу.
 
 Настройки находятся в `public/runtime-config.js`:
@@ -88,7 +104,7 @@ highPerformanceFps: 60,
 minimumActiveTaskIntervalMs: 1000
 ```
 
-Лимиты сборки находятся в `performance-budget.json`. Начальные значения: JavaScript 250 KB, CSS 125 KB, одна картинка 450 KB, все картинки 1.8 MB, font 180 KB, audio 750 KB, video 2.5 MB, WASM 500 KB, весь runtime без source maps 3 MB. Они относятся к локальным файлам `dist`; удалённые CDN-ассеты проверяйте отдельно. Меняйте лимиты осознанно: проверка должна падать при случайном попадании тяжёлого ассета, а не молча пропускать регрессию.
+Лимиты сборки находятся в `performance-budget.json`. Начальные значения: JavaScript 250 KB, CSS 125 KB, одна картинка 450 KB, все картинки 1.8 MB, favicon 16 KB, Apple touch icon 64 KB, каждая manifest icon 128 KB, font 180 KB, audio 750 KB, video 2.5 MB, WASM 500 KB, весь runtime без source maps 3 MB. Они относятся к локальным файлам `dist`; удалённые CDN-ассеты проверяйте отдельно. Меняйте лимиты осознанно: проверка должна падать при случайном попадании тяжёлого ассета, а не молча пропускать регрессию.
 
 30 FPS для `LOW`, hardware thresholds, запрет `setInterval` в starter и конкретные bundle budgets — политика этого harness, а не численные требования Telegram. Официальные рекомендации дают сигналы адаптации и советуют плавный интерфейс; выбранные здесь консервативные defaults уменьшают нагрев игры и могут быть ужесточены под продукт.
 
@@ -99,6 +115,7 @@ minimumActiveTaskIntervalMs: 1000
 - не ставьте `will-change` на десятки элементов постоянно;
 - указывайте `width`, `height` и `alt` для каждого `<img>`;
 - hero/LCP картинку загружайте eager, а offscreen-картинки — `loading="lazy"`; отдавайте подходящий мобильный размер через `srcset`;
+- держите отдельный маленький favicon и лёгкую manifest-иконку первой в `icons`; браузер может запросить оба ресурса на cold start;
 - большие чистые вычисления разбивайте через `yieldToMain()` или переносите в Worker;
 - Rust/WASM полезен для тяжёлой математики, но не исправляет дорогой DOM, paint, blur, canvas DPR или лишние кадры.
 
