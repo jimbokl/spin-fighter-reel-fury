@@ -13,6 +13,7 @@
     lowPowerFps: 30,
     balancedFps: 60,
     highPerformanceFps: 60,
+    minimumActiveTaskIntervalMs: 1000,
     attributionStorageKey: '__SHORT_NAME__:startapp-attribution:v1'
   };
 })(window);

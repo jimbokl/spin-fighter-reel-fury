@@ -4,5 +4,9 @@
   "maxCssBytes": 125000,
   "maxImageBytes": 450000,
   "maxTotalImageBytes": 1800000,
+  "maxFontBytes": 180000,
+  "maxAudioBytes": 750000,
+  "maxVideoBytes": 2500000,
+  "maxWasmBytes": 500000,
   "maxTotalBytes": 3000000
 }

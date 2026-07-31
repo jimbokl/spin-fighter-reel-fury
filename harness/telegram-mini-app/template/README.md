@@ -27,11 +27,13 @@ npm run verify
 window.TelegramMiniAppHarness.performance.getState();
 ```
 
-Создавайте visual loops через `createFrameLoop(callback)`, считайте прогресс по переданному `delta` и вызывайте `destroy()` при удалении компонента. Не используйте `setInterval` для анимации.
+Создавайте visual loops через `createFrameLoop(callback)`, периодическую работу — через `createActiveTask(callback)`, а audio/video/socket/worker/sensors подключайте через `registerActivityResource()`. Считайте движение по переданному `delta` и вызывайте `destroy()` при удалении компонента. Не используйте приватные rAF-циклы и `setInterval`.
 
 `destroy()` terminal: для повторной инициализации создайте новый bridge/controller/loop.
 
-Профиль и FPS можно переопределить в `public/runtime-config.js`; профиль `LOW` намеренно остаётся не выше 30 FPS. Лимиты production-сборки находятся в `performance-budget.json`; `npm run verify` поведенчески проверяет scheduler и Telegram lifecycle, а также размеры literal HTML-картинок и bundle budgets. 30 FPS, capability thresholds и конкретные budgets — консервативная политика starter, не требования Telegram.
+Профиль и FPS можно переопределить в `public/runtime-config.js` или во время работы через `performance.setMode('low' | 'auto')`; профиль `LOW` намеренно остаётся не выше 30 FPS. Лимиты production-сборки находятся в `performance-budget.json`; `npm run verify` поведенчески проверяет scheduler и Telegram lifecycle, а также размеры literal HTML-картинок и bundle budgets. 30 FPS, capability thresholds и конкретные budgets — консервативная политика starter, не требования Telegram.
+
+Полный практический контракт, рецепты и сценарий замера на телефоне: [docs/performance-and-battery.md](./docs/performance-and-battery.md).
 
 Рекомендации: [Telegram performance class](https://core.telegram.org/bots/webapps#additional-data-in-user-agent), [Telegram lifecycle events](https://core.telegram.org/bots/webapps#events-available-for-mini-apps), [MDN rAF](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame), [web.dev animation performance](https://web.dev/articles/animations-guide).
 

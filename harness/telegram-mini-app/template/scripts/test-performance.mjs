@@ -172,6 +172,8 @@ assert.equal(controller.getState().active, false, 'Destroyed controller must rep
 assert.equal(rootAttributes.get('data-app-active'), 'false', 'Destroyed controller must pause CSS animations');
 assert.throws(() => controller.init(), /terminal/);
 assert.throws(() => visualLoop.start(), /destroyed/);
+motionPreference.matches = false;
+motionPreference.dispatch('change');
 
 let balancedFrames = 0;
 const balancedController = createPerformanceController({ performanceMode: 'balanced', balancedFps: 60 });
@@ -192,6 +194,84 @@ assert.equal(frames.size, 0);
 assert.equal(timers.size, 1, 'Paced 60 FPS must continue with one timer, not display-rate rAF');
 balancedLoop.stop();
 balancedController.destroy();
+
+let activeTaskRuns = 0;
+let resourcePauses = 0;
+let resourceResumes = 0;
+const activityController = createPerformanceController({
+  performanceMode: 'balanced',
+  minimumActiveTaskIntervalMs: 1000
+});
+activityController.init();
+activityController.registerActivityResource({
+  pause() { resourcePauses += 1; },
+  resume() { resourceResumes += 1; }
+});
+assert.equal(resourceResumes, 1, 'A registered media/network resource must synchronize to active state');
+const activeTaskA = activityController.createActiveTask(() => { activeTaskRuns += 1; }, {
+  interval: 100,
+  runImmediately: true
+});
+const activeTaskB = activityController.createActiveTask(() => { activeTaskRuns += 1; }, {
+  interval: 100,
+  runImmediately: true
+});
+activeTaskA.start();
+activeTaskB.start();
+assert.equal(timers.size, 1, 'Periodic work must share one coalesced wake timer');
+const [activeWakeId, activeWake] = timers.entries().next().value;
+assert.equal(activeWake.delay, 0, 'Immediate active tasks should share one immediate wake');
+timers.delete(activeWakeId);
+activeWake.callback();
+assert.equal(activeTaskRuns, 2, 'All due active tasks must run from the shared wake');
+assert.equal(timers.size, 1, 'Periodic work must keep exactly one future wake');
+const nextActiveWake = timers.values().next().value;
+assert.ok(nextActiveWake.delay >= 999, 'Periodic work must honor the conservative minimum interval');
+
+activityController.setTelegramActive(false);
+assert.equal(timers.size, 0, 'Telegram deactivated must cancel periodic task wakeups');
+assert.equal(resourcePauses, 1, 'Telegram deactivated must pause registered resources');
+activityController.setMode('low');
+assert.equal(activityController.getState().profile, 'low', 'Runtime battery mode must switch to low profile');
+assert.equal(activityController.getState().reason, 'runtime-override');
+activityController.setTelegramActive(true);
+assert.equal(resourceResumes, 2, 'Telegram activated must resume registered resources once');
+assert.equal(timers.size, 1, 'Active periodic tasks must resume with one shared wake');
+activeTaskA.destroy();
+activeTaskB.destroy();
+assert.equal(timers.size, 0);
+activityController.destroy();
+assert.equal(resourcePauses, 2, 'Destroy must pause live registered resources');
+
+motionPreference.matches = true;
+const reducedOverrideController = createPerformanceController({ performanceMode: 'high' });
+reducedOverrideController.init();
+assert.equal(
+  reducedOverrideController.getState().profile,
+  'low',
+  'Reduced motion must win over a forced high-performance config'
+);
+reducedOverrideController.destroy();
+motionPreference.matches = false;
+
+navigator.userAgent = 'Telegram-Android/12.0 (Example Phone; Android 16; SDK 36; AVERAGE)';
+const averageController = createPerformanceController({ performanceMode: 'auto' });
+assert.equal(averageController.init().profile, 'balanced', 'Telegram AVERAGE must select balanced profile');
+averageController.destroy();
+navigator.userAgent = 'Telegram-Android/12.0 (Example Phone; Android 16; SDK 36; HIGH)';
+const highController = createPerformanceController({ performanceMode: 'auto' });
+assert.equal(highController.init().profile, 'high', 'Telegram HIGH must select high profile');
+highController.destroy();
+navigator.userAgent = 'Mozilla/5.0 Mobile';
+navigator.deviceMemory = 1;
+navigator.hardwareConcurrency = 2;
+const capabilityController = createPerformanceController({ performanceMode: 'not-a-profile' });
+const capabilityState = capabilityController.init();
+assert.equal(capabilityState.profile, 'low', 'Invalid config must fall back to capability detection');
+assert.equal(capabilityState.reason, 'device-capability');
+capabilityController.destroy();
+navigator.deviceMemory = 8;
+navigator.hardwareConcurrency = 8;
 
 delete fakeWindow.requestAnimationFrame;
 delete fakeWindow.cancelAnimationFrame;
@@ -222,4 +302,4 @@ fallbackLoopB.stop();
 fallbackController.destroy();
 assert.equal(timers.size, 0);
 
-console.log('Performance contract verified: coalescing, lifecycle pause, LOW pacing and fallback are deterministic.');
+console.log('Performance contract verified: paced frames, coalesced active tasks, resource pause and fallback are deterministic.');

@@ -101,6 +101,10 @@ try {
   assert.ok(existsSync(resolve(output, 'src/performance.js')), 'Performance controller was not generated');
   assert.ok(existsSync(resolve(output, 'performance-budget.json')), 'Performance budget was not generated');
   assert.ok(
+    existsSync(resolve(output, 'docs/performance-and-battery.md')),
+    'Generated project is missing the performance and battery guide'
+  );
+  assert.ok(
     existsSync(resolve(output, '.github/workflows/deploy-pages.yml')),
     'GitHub Pages workflow was not generated'
   );
@@ -156,6 +160,19 @@ try {
       'Dist verifier did not explain the image budget failure'
     );
     rmSync(oversizedImage);
+
+    const oversizedWasm = resolve(output, 'dist', 'oversized-budget-test.wasm');
+    writeFileSync(oversizedWasm, Buffer.alloc(budget.maxWasmBytes + 1));
+    const wasmBudgetFailure = run(process.execPath, ['scripts/verify-dist.mjs', 'dist'], {
+      cwd: output,
+      expectFailure: true
+    });
+    assert.match(
+      wasmBudgetFailure.stderr,
+      /exceeds maxWasmBytes/,
+      'Dist verifier did not explain the WASM budget failure'
+    );
+    rmSync(oversizedWasm);
   } else {
     console.log('Build smoke skipped: install repository dependencies to exercise the dist verifier.');
   }

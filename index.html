@@ -26,7 +26,7 @@
 <link rel="manifest" href="./site.webmanifest">
 <style>
 /* ═══════════════════════════════════════════════════════════
-   SPIN FIGHTER: REEL FURY — v2.3 «Fight IQ»
+   SPIN FIGHTER: REEL FURY — v2.4 «Safe Run»
    Тёмное неоновое казино · золото, дым и электричество
    ═══════════════════════════════════════════════════════════ */
 :root {
@@ -125,11 +125,12 @@ html.effects-lite #comboBanner,
 html.effects-lite .event-entry,
 html.effects-lite .result-overlay,
 html.effects-lite .intro-overlay,
+html.effects-lite .confirm-overlay,
 html.effects-lite .guide-overlay {
   -webkit-backdrop-filter:none;
   backdrop-filter:none;
 }
-html.effects-lite .arena::before,
+html.effects-lite .arena::after,
 html.effects-lite .bar-fill::after,
 html.effects-lite .bar-fill.hp.low,
 html.effects-lite .title-text,
@@ -142,12 +143,19 @@ html.effects-lite .intro-chip,
 html.effects-lite .orientation-phone {
   animation:none;
 }
-html.effects-lite .arena::before { display:none; }
+html.effects-lite .arena::after { display:none; filter:none; animation:none; }
+html.effects-lite .collision-zone.clash .collision-line,
+html.effects-lite .fighter-panel.hurt,
+html.effects-lite .reel.landed,
+html.effects-lite .reel.landed .payline { animation:none; }
 html.effects-lite .cell .ic-img,
 html.effects-lite .cell .ic,
 html.effects-lite .intro-logo { filter:none; }
 html.effects-lite .intro-overlay.hidden { display:none; }
 html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards; }
+html[data-app-active="false"] *,
+html[data-app-active="false"] *::before,
+html[data-app-active="false"] *::after { animation-play-state:paused !important; }
 @keyframes comboLite {
   0% { opacity:0; transform:translate(-50%,-50%) scale(.86); }
   22%,68% { opacity:1; transform:translate(-50%,-50%) scale(1); }
@@ -929,6 +937,7 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
 .intro-overlay {
   position:absolute; inset:0; z-index:110;
   display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:24px 10px; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;
   background:radial-gradient(ellipse at center, rgba(24,15,36,.9), rgba(4,2,8,.98));
   backdrop-filter:blur(10px); transition:opacity .55s ease, visibility .55s;
 }
@@ -987,10 +996,37 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
 .combat-rule b { color:var(--gold); font-weight:700; }
 .intro-actions { display:flex; align-items:center; justify-content:center; gap:7px; flex-wrap:wrap; }
 .intro-utility { margin-top:8px; display:flex; align-items:center; justify-content:center; gap:7px; }
+.resume-status {
+  width:calc(100% - 34px); max-width:390px; min-height:0; margin:-4px 0 10px; padding:8px 10px;
+  color:#c8bfda; font-size:.56rem; line-height:1.45; text-align:center;
+  border:1px solid rgba(51,220,234,.22); border-radius:10px; background:rgba(51,220,234,.055);
+}
+.resume-status[hidden], .intro-utility .btn[hidden] { display:none; }
+.resume-status strong { color:#86edf3; font-size:.58rem; letter-spacing:.05em; }
+.intro-overlay .btn { min-height:44px; }
 .btn-soft {
   border-color:rgba(255,255,255,.1); color:var(--text-dim);
   background:rgba(255,255,255,.035); font-size:.58rem; padding:6px 10px;
 }
+
+/* ── Подтверждение сброса сохранённого забега ───────── */
+.confirm-overlay {
+  position:absolute; inset:0; z-index:230; display:none; align-items:center; justify-content:center;
+  padding:18px; background:rgba(3,2,7,.82); backdrop-filter:blur(8px);
+}
+.confirm-overlay.show { display:flex; }
+.confirm-sheet {
+  width:min(360px,100%); padding:18px; border-radius:16px; text-align:center;
+  background:linear-gradient(160deg, #191123, #0c0812); border:1px solid rgba(255,79,69,.32);
+  box-shadow:0 24px 70px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.confirm-kicker { color:#ff8d86; font-size:.52rem; font-weight:900; letter-spacing:.15em; text-transform:uppercase; }
+.confirm-title { margin-top:5px; color:#fff1d0; font-size:1.08rem; font-weight:900; }
+.confirm-copy { margin:8px auto 14px; color:var(--text-dim); font-size:.66rem; line-height:1.5; }
+.confirm-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.confirm-actions .btn { min-height:44px; }
+.btn-danger { color:#ffd5d2; border-color:rgba(255,79,69,.38); background:rgba(255,79,69,.1); }
+.btn-danger:hover, .btn-danger:focus-visible { color:#fff; border-color:#ff6d64; }
 /* ═══ СПРАВОЧНИК / ПЕРВЫЙ ЗАПУСК ═══════════════════ */
 .guide-overlay {
   position:absolute; inset:0; z-index:180; display:none; align-items:center; justify-content:center;
@@ -1172,6 +1208,7 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
   .control-row { gap:4px; flex-wrap:nowrap; justify-content:center; }
   .control-label, .divider-v, .hint-chip { display:none; }
   .btn { min-height:34px; padding:3px 6px; }
+  .intro-overlay .btn, .confirm-actions .btn { min-height:44px; }
   .btn-stance { width:34px; min-width:34px; padding:0; font-size:0; }
   .btn-stance .st-ic { margin:0; font-size:.82rem; }
   .btn-icon, .btn-nudge { width:34px; min-width:34px; padding:3px; }
@@ -1382,7 +1419,7 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
       </div>
       <div class="camp-hint" id="campHint" aria-live="polite">Монеты можно потратить перед следующим боем</div>
     </div>
-    <div class="loadout-strip" id="resultLoadout"></div>
+    <div class="loadout-strip" id="resultLoadout" role="list" aria-label="Экипировка забега"></div>
     <aside class="demo-offer" id="demoOfferCard" aria-label="Демонстрационный рекламный оффер" hidden>
       <div class="demo-offer-media"><img id="demoOfferImage" src="" alt="" loading="lazy"></div>
       <div class="demo-offer-copy">
@@ -1397,15 +1434,15 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
   </div>
 
   <!-- ═══ СТАРТ ═══ -->
-  <div class="intro-overlay" id="introOverlay">
-    <div class="intro-logo">Spin Fighter</div>
+  <div class="intro-overlay" id="introOverlay" role="dialog" aria-modal="true" aria-labelledby="introTitle" aria-describedby="resumeStatus">
+    <div class="intro-logo" id="introTitle">Spin Fighter</div>
     <div class="intro-sub">Reel Fury</div>
     <div class="intro-reels">
       <div class="intro-chip"><img class="avatar-img" src="./art/symbols/jab.webp" alt="Джеб"></div>
       <div class="intro-chip"><img class="avatar-img" src="./art/symbols/block.webp" alt="Блок"></div>
       <div class="intro-chip"><img class="avatar-img" src="./art/symbols/joker.webp" alt="Джокер"></div>
     </div>
-    <div class="campaign-card" id="campaignCard">
+    <section class="campaign-card" id="campaignCard" aria-labelledby="introEnemyName">
       <img id="introEnemyAvatar" src="./art/portraits/brawler.webp" alt="">
       <div class="campaign-copy">
         <div class="campaign-kicker" id="introStage">ЗАБЕГ · БОЙ 1 ИЗ 6</div>
@@ -1413,14 +1450,16 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
         <div class="campaign-trait" id="introEnemyTrait">Натиск: каждый третий раунд усиливает удары.</div>
       </div>
       <div class="campaign-meta" id="introBest">Рекорд: 1</div>
-    </div>
-    <div class="loadout-strip" id="introLoadout"></div>
+    </section>
+    <div class="loadout-strip" id="introLoadout" role="list" aria-label="Экипировка забега"></div>
+    <div class="resume-status" id="resumeStatus" role="status" aria-live="polite" hidden></div>
     <div class="combat-rule"><b>УДАР</b> › КОНТРОЛЬ › ЗАЩИТА › <b>УДАР</b></div>
     <div class="intro-actions">
       <button class="btn btn-spin" id="startBtn" aria-label="Начать забег" style="margin-left:0;">Начать забег</button>
     </div>
     <div class="intro-utility">
       <button class="btn btn-soft" id="guideIntroBtn" type="button">? Как играть</button>
+      <button class="btn btn-soft" id="newRunBtn" type="button" hidden>Начать заново</button>
     </div>
     <div class="telegram-profile" id="telegramProfile" hidden>
       <span class="tg-dot"></span>
@@ -1429,6 +1468,18 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
     <div class="intro-keys">
       <kbd>Space</kbd> спин · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> барабан · <kbd>↑</kbd><kbd>↓</kbd> нудж<br>
       <kbd>H</kbd> холд · <kbd>Enter</kbd> разрешить
+    </div>
+  </div>
+
+  <div class="confirm-overlay" id="resetRunOverlay" aria-hidden="true">
+    <div class="confirm-sheet" role="dialog" aria-modal="true" aria-labelledby="resetRunTitle" aria-describedby="resetRunCopy">
+      <div class="confirm-kicker" id="confirmRunKicker">Сохранённый забег</div>
+      <div class="confirm-title" id="resetRunTitle">Начать новый забег?</div>
+      <div class="confirm-copy" id="resetRunCopy">Текущий прогресс будет удалён. Личный рекорд сохранится.</div>
+      <div class="confirm-actions">
+        <button class="btn btn-soft" id="keepRunBtn" type="button">Остаться</button>
+        <button class="btn btn-danger" id="confirmRunActionBtn" type="button">Сбросить и начать</button>
+      </div>
     </div>
   </div>
 
@@ -1476,6 +1527,7 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
 <script vite-ignore src="./telegram-web-app.js"></script>
 <script vite-ignore src="./runtime-config.js"></script>
 <script vite-ignore src="./result-intelligence.js"></script>
+<script vite-ignore src="./run-checkpoint.js"></script>
 <script>
 // ES5-compatible first paint guard: Telegram must dismiss its native loader even
 // when the game engine cannot start in an outdated Android System WebView.
@@ -1498,15 +1550,55 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
 
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COMPACT_VIEW = window.matchMedia('(max-width: 680px)').matches;
+const ORIENTATION_BLOCKED = window.matchMedia('(orientation:landscape) and (max-height:520px)');
+const TELEGRAM_PLATFORM = String(window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.platform || '').toLowerCase();
+const TELEGRAM_MOBILE = TELEGRAM_PLATFORM === 'android' || TELEGRAM_PLATFORM === 'ios';
+const TELEGRAM_PERFORMANCE_MATCH = /Telegram-Android\/[^)]*\b(LOW|AVERAGE|HIGH)\b/i.exec(navigator.userAgent || '');
+const TELEGRAM_PERFORMANCE_CLASS = TELEGRAM_PERFORMANCE_MATCH ? TELEGRAM_PERFORMANCE_MATCH[1].toUpperCase() : '';
 const LOW_POWER_DEVICE = Boolean(
+  TELEGRAM_PERFORMANCE_CLASS === 'LOW' ||
   (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
   (navigator.deviceMemory && navigator.deviceMemory <= 4)
 );
-const LITE_EFFECTS = REDUCED || COMPACT_VIEW || LOW_POWER_DEVICE;
+const LITE_EFFECTS = REDUCED || COMPACT_VIEW || TELEGRAM_MOBILE || LOW_POWER_DEVICE;
 if (LITE_EFFECTS) document.documentElement.classList.add('effects-lite');
+const APP_ACTIVITY = {
+  active:!document.hidden && !ORIENTATION_BLOCKED.matches,
+  telegramActive:true,
+  pageActive:true,
+  orientationActive:!ORIENTATION_BLOCKED.matches,
+  listeners:new Set(),
+  sync() {
+    const next = this.telegramActive && this.pageActive && this.orientationActive && !document.hidden;
+    document.documentElement.setAttribute('data-app-active', next ? 'true' : 'false');
+    if (next === this.active) return;
+    this.active = next;
+    for (const listener of Array.from(this.listeners)) {
+      try { listener(next); } catch (_) {}
+    }
+  },
+  setTelegramActive(active) { this.telegramActive = active !== false; this.sync(); },
+  subscribe(listener) {
+    if (typeof listener !== 'function') return function() {};
+    this.listeners.add(listener);
+    listener(this.active);
+    return () => this.listeners.delete(listener);
+  }
+};
+document.documentElement.setAttribute('data-app-active', APP_ACTIVITY.active ? 'true' : 'false');
+document.addEventListener('visibilitychange', () => APP_ACTIVITY.sync());
+window.addEventListener('pagehide', () => { APP_ACTIVITY.pageActive = false; APP_ACTIVITY.sync(); });
+window.addEventListener('pageshow', () => { APP_ACTIVITY.pageActive = true; APP_ACTIVITY.sync(); });
+const syncOrientationActivity = () => {
+  APP_ACTIVITY.orientationActive = !ORIENTATION_BLOCKED.matches;
+  APP_ACTIVITY.sync();
+};
+if (typeof ORIENTATION_BLOCKED.addEventListener === 'function') ORIENTATION_BLOCKED.addEventListener('change', syncOrientationActivity);
+else if (typeof ORIENTATION_BLOCKED.addListener === 'function') ORIENTATION_BLOCKED.addListener(syncOrientationActivity);
 const CONFIG = window.SPIN_FIGHTER_CONFIG || {};
 const TELEMETRY_KEY = 'spin-fighter:telemetry:v1';
 const ATTRIBUTION_KEY = 'spin-fighter:attribution:v1';
+const RUN_CHECKPOINT_KEY = 'spin-fighter:run-checkpoint:v1';
 
 function clampInt(value, min, max, fallback) {
   const number = Number(value);
@@ -1641,6 +1733,7 @@ const TelegramBridge = {
   app: (window.Telegram && window.Telegram.WebApp) || null,
   initialized: false,
   active: false,
+  viewportFrame: 0,
 
   supports(version) {
     if (!this.active) return false;
@@ -1661,7 +1754,8 @@ const TelegramBridge = {
   },
 
   syncViewport() {
-    const height = Number(this.app && this.app.viewportHeight);
+    const stableHeight = Number(this.app && this.app.viewportStableHeight);
+    const height = stableHeight > 0 ? stableHeight : Number(this.app && this.app.viewportHeight);
     if (Number.isFinite(height) && height > 0) {
       document.documentElement.style.setProperty('--app-viewport-height', Math.round(height) + 'px');
     }
@@ -1696,20 +1790,33 @@ const TelegramBridge = {
       if (playerName) playerName.textContent = displayName;
     }
 
-    const refreshLayout = () => requestAnimationFrame(() => {
-      this.syncViewport();
-      window.dispatchEvent(new Event('resize'));
-    });
+    const refreshLayout = event => {
+      if (event && event.isStateStable === false) return;
+      if (this.viewportFrame || !APP_ACTIVITY.active) return;
+      this.viewportFrame = requestAnimationFrame(() => {
+        this.viewportFrame = 0;
+        if (!APP_ACTIVITY.active) return;
+        this.syncViewport();
+        window.dispatchEvent(new Event('resize'));
+      });
+    };
     if (typeof this.app.onEvent === 'function') this.app.onEvent('viewportChanged', refreshLayout);
     if (this.supports('8.0')) {
       if (typeof this.app.onEvent === 'function') {
         this.app.onEvent('safeAreaChanged', refreshLayout);
         this.app.onEvent('contentSafeAreaChanged', refreshLayout);
+        this.app.onEvent('activated', () => { APP_ACTIVITY.setTelegramActive(true); refreshLayout(); });
+        this.app.onEvent('deactivated', () => {
+          if (this.viewportFrame) cancelAnimationFrame(this.viewportFrame);
+          this.viewportFrame = 0;
+          APP_ACTIVITY.setTelegramActive(false);
+        });
       }
+      APP_ACTIVITY.setTelegramActive(this.app.isActive !== false);
     }
     if (this.supports('6.1') && this.app.BackButton && typeof this.app.BackButton.onClick === 'function') {
       this.app.BackButton.onClick(() => {
-        if (window.game && typeof window.game.backToIntro === 'function') window.game.backToIntro();
+        if (window.game && typeof window.game.handleBackRequest === 'function') window.game.handleBackRequest();
       });
     }
 
@@ -1930,12 +2037,13 @@ const LOOT_ITEMS = [
 const SLOT_NAMES = { gloves:'Перчатки', boots:'Обувь', guard:'Защита', charm:'Талисман' };
 const PROFILE_KEY = 'spin-fighter:reel-fury:v2';
 const RESULT_IQ = window.SpinFighterResultIntelligence;
+const RUN_CHECKPOINT = window.SpinFighterRunCheckpoint;
 
 // ═══════════════════════════════════════════════════════
 //  ЗВУК — процедурный WebAudio, без внешних файлов
 // ═══════════════════════════════════════════════════════
 const Sfx = {
-  ctx:null, enabled:true, master:null,
+  ctx:null, enabled:true, master:null, lastTickAt:0,
   init() {
     if (this.ctx) return;
     try {
@@ -1947,9 +2055,20 @@ const Sfx = {
       this.master.connect(this.ctx.destination);
     } catch(e) { this.enabled = false; }
   },
-  resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
+  resume() {
+    if (APP_ACTIVITY.active && this.ctx && this.ctx.state === 'suspended') {
+      const resumed = this.ctx.resume();
+      if (resumed && typeof resumed.catch === 'function') resumed.catch(function() {});
+    }
+  },
+  suspend() {
+    if (this.ctx && this.ctx.state === 'running' && typeof this.ctx.suspend === 'function') {
+      const suspended = this.ctx.suspend();
+      if (suspended && typeof suspended.catch === 'function') suspended.catch(function() {});
+    }
+  },
   tone(freq, dur, type='sine', vol=0.3, slideTo=null, delay=0) {
-    if (!this.enabled || !this.ctx) return;
+    if (!APP_ACTIVITY.active || !this.enabled || !this.ctx) return;
     const t = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const g   = this.ctx.createGain();
@@ -1963,7 +2082,7 @@ const Sfx = {
     osc.start(t); osc.stop(t + dur + 0.02);
   },
   noise(dur, vol=0.25, filterFreq=1200, delay=0) {
-    if (!this.enabled || !this.ctx) return;
+    if (!APP_ACTIVITY.active || !this.enabled || !this.ctx) return;
     const t = this.ctx.currentTime + delay;
     const len = Math.floor(this.ctx.sampleRate * dur);
     const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -1980,7 +2099,13 @@ const Sfx = {
   },
   click()    { this.tone(1400, .04, 'square', .07, 900); },
   lever()    { this.noise(.18, .18, 900); this.tone(180, .22, 'sawtooth', .12, 90); },
-  tick()     { this.tone(1050, .025, 'square', .045, 700); },
+  tick()     {
+    const now = performance.now();
+    const minimumGap = LITE_EFFECTS ? 80 : 45;
+    if (now - this.lastTickAt < minimumGap) return;
+    this.lastTickAt = now;
+    this.tone(1050, .025, 'square', .045, 700);
+  },
   reelStop(i){ this.noise(.1, .22, 2200, 0); this.tone(320 - i*40, .13, 'triangle', .16, 150); },
   hit(power) {
     const p = Math.min(1, power/22);
@@ -1993,23 +2118,25 @@ const Sfx = {
   jackpot()  { [523,659,784,1046,1318].forEach((f,i)=>this.tone(f, .45, 'square', .1, null, i*.08)); },
   win()      { [523,659,784,1046,1318,1568].forEach((f,i)=>this.tone(f, .55, 'triangle', .13, null, i*.1)); },
   lose()     { [392,330,262,196].forEach((f,i)=>this.tone(f, .6, 'sawtooth', .13, null, i*.15)); },
-  toggle()   { this.enabled = !this.enabled; if (this.enabled) this.click(); return this.enabled; }
+  toggle() {
+    this.enabled = !this.enabled;
+    if (this.enabled) { this.resume(); this.click(); }
+    else this.suspend();
+    return this.enabled;
+  }
 };
 
 // ═══════════════════════════════════════════════════════
 //  ЧАСТИЦЫ — canvas-слой
 // ═══════════════════════════════════════════════════════
 const Fx = {
-  canvas:null, ctx:null, parts:[], dust:[], running:false, w:0, h:0, lastFrame:0,
+  canvas:null, ctx:null, parts:[], dust:[], running:false, raf:0, timer:0, w:0, h:0, lastFrame:0,
   init(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.resize();
     window.addEventListener('resize', () => this.resize());
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.running = false;
-      else this.ensureRunning();
-    });
+    APP_ACTIVITY.subscribe(active => active ? this.ensureRunning() : this.pause());
     // Фоновая пыль-искры
     for (let i = 0; i < (LITE_EFFECTS ? 0 : 26); i++) this.dust.push(this.makeDust());
     this.ensureRunning();
@@ -2018,15 +2145,35 @@ const Fx = {
     const r = this.canvas.getBoundingClientRect();
     const dpr = LITE_EFFECTS ? .6 : Math.min(window.devicePixelRatio || 1, 2);
     this.w = r.width; this.h = r.height;
-    this.canvas.width = r.width * dpr;
-    this.canvas.height = r.height * dpr;
+    const pixelWidth = Math.max(1, Math.round(r.width * dpr));
+    const pixelHeight = Math.max(1, Math.round(r.height * dpr));
+    if (this.canvas.width === pixelWidth && this.canvas.height === pixelHeight) return;
+    this.canvas.width = pixelWidth;
+    this.canvas.height = pixelHeight;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   },
+  pause() {
+    if (this.raf) cancelAnimationFrame(this.raf);
+    if (this.timer) clearTimeout(this.timer);
+    this.raf = 0;
+    this.timer = 0;
+    this.running = false;
+  },
+  scheduleNext(delay=0) {
+    if (!this.running || !APP_ACTIVITY.active || this.raf || this.timer) return;
+    const request = () => {
+      this.timer = 0;
+      if (!this.running || !APP_ACTIVITY.active || this.raf) return;
+      this.raf = requestAnimationFrame(now => this.loop(now));
+    };
+    if (delay > 4) this.timer = setTimeout(request, delay);
+    else request();
+  },
   ensureRunning() {
-    if (this.running || document.hidden || (!this.dust.length && !this.parts.length)) return;
+    if (this.running || !APP_ACTIVITY.active || (!this.dust.length && !this.parts.length)) return;
     this.running = true;
     this.lastFrame = 0;
-    requestAnimationFrame((now) => this.loop(now));
+    this.scheduleNext();
   },
   makeDust() {
     return {
@@ -2076,12 +2223,11 @@ const Fx = {
     this.ensureRunning();
   },
   loop(now) {
+    this.raf = 0;
     if (!this.running) return;
-    if (LITE_EFFECTS && this.lastFrame && now - this.lastFrame < 42) {
-      requestAnimationFrame((nextNow) => this.loop(nextNow));
-      return;
-    }
-    const frameScale = LITE_EFFECTS ? 2 : 1;
+    if (!APP_ACTIVITY.active) { this.pause(); return; }
+    const elapsed = this.lastFrame ? Math.min(100, Math.max(1, now - this.lastFrame)) : (LITE_EFFECTS ? 50 : 16.667);
+    const frameScale = elapsed / 16.667;
     this.lastFrame = now;
     const c = this.ctx;
     c.clearRect(0, 0, this.w, this.h);
@@ -2127,8 +2273,8 @@ const Fx = {
       }
     }
     c.globalCompositeOperation = 'source-over';
-    if (!document.hidden && (this.dust.length || this.parts.length)) {
-      requestAnimationFrame((nextNow) => this.loop(nextNow));
+    if (APP_ACTIVITY.active && (this.dust.length || this.parts.length)) {
+      this.scheduleNext(LITE_EFFECTS ? 50 : 0);
     } else {
       this.running = false;
     }
@@ -2138,7 +2284,7 @@ const Fx = {
 // Один общий rAF для всех шести барабанов. В мобильном WebView обновляем
 // анимацию максимум 30 раз/с и полностью останавливаем её в скрытой вкладке.
 const MotionFrame = {
-  jobs:new Set(), raf:0, lastTick:0,
+  jobs:new Set(), raf:0, timer:0, lastTick:0,
   add(callback) {
     const job = { callback:callback, active:true };
     this.jobs.add(job);
@@ -2149,38 +2295,48 @@ const MotionFrame = {
     if (!job) return;
     job.active = false;
     this.jobs.delete(job);
-    if (!this.jobs.size && this.raf) {
-      cancelAnimationFrame(this.raf);
-      this.raf = 0;
-    }
+    if (!this.jobs.size) this.pause();
+  },
+  pause() {
+    if (this.raf) cancelAnimationFrame(this.raf);
+    if (this.timer) clearTimeout(this.timer);
+    this.raf = 0;
+    this.timer = 0;
+    this.lastTick = 0;
   },
   ensure() {
-    if (this.raf || document.hidden || !this.jobs.size) return;
-    this.raf = requestAnimationFrame((now) => this.tick(now));
+    if (this.raf || this.timer || !APP_ACTIVITY.active || !this.jobs.size) return;
+    const interval = LITE_EFFECTS ? (1000 / 30) : 0;
+    const elapsed = this.lastTick ? performance.now() - this.lastTick : interval;
+    const delay = interval ? Math.max(0, interval - elapsed) : 0;
+    const request = () => {
+      this.timer = 0;
+      if (!APP_ACTIVITY.active || !this.jobs.size || this.raf) return;
+      this.raf = requestAnimationFrame(now => this.tick(now));
+    };
+    if (delay > 4) this.timer = setTimeout(request, delay);
+    else request();
   },
   tick(now) {
     this.raf = 0;
-    if (document.hidden) return;
+    if (!APP_ACTIVITY.active) return;
     const interval = LITE_EFFECTS ? (1000 / 30) : 0;
-    if (!interval || !this.lastTick || now - this.lastTick >= interval - 1) {
-      this.lastTick = now;
-      const queue = Array.from(this.jobs);
-      for (const job of queue) {
-        if (!job.active || !this.jobs.has(job)) continue;
-        try {
-          job.callback(now);
-        } catch (error) {
-          this.cancel(job);
-          setTimeout(() => { throw error; }, 0);
-        }
+    if (interval && this.lastTick && now - this.lastTick < interval - 1) { this.ensure(); return; }
+    this.lastTick = now;
+    const queue = Array.from(this.jobs);
+    for (const job of queue) {
+      if (!job.active || !this.jobs.has(job)) continue;
+      try {
+        job.callback(now);
+      } catch (error) {
+        this.cancel(job);
+        setTimeout(() => { throw error; }, 0);
       }
     }
     this.ensure();
   }
 };
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) MotionFrame.ensure();
-});
+APP_ACTIVITY.subscribe(active => active ? MotionFrame.ensure() : MotionFrame.pause());
 
 // ═══════════════════════════════════════════════════════
 //  БАРАБАН — настоящая прокрутка ленты
@@ -2388,11 +2544,20 @@ class Game {
     this.guideBuilt = false;
     this.guidePromptedThisSession = false;
     this.tacticalSignature = '';
-    this.startNewRun();
+    this.checkpointRecoveryFailed = false;
+    this.checkpointSaveFailed = false;
+    this.runCheckpointKey = this.getRunCheckpointKey();
+    this.checkpointStore = RUN_CHECKPOINT
+      ? RUN_CHECKPOINT.createStore(localStorage, this.runCheckpointKey, LOOT_ITEMS, RARITIES, Date.now)
+      : null;
+    this.checkpointRecord = this.loadRunCheckpoint();
+    if (!this.checkpointRecord || !this.restoreRunCheckpoint(this.checkpointRecord)) this.startNewRun();
     this.buildReels();
     this.configureDemoOffer();
     this.bindUI();
     this.render();
+    this.setIntroBackgroundInert(true);
+    this.updateIntroResumeUI();
   }
 
   loadProfile() {
@@ -2403,16 +2568,123 @@ class Game {
       const saved = JSON.parse(raw);
       return {
         schemaVersion:2,
-        bestStage:Math.max(1, Number(saved.bestStage) || 1),
-        totalWins:Math.max(0, Number(saved.totalWins) || 0),
-        totalRuns:Math.max(0, Number(saved.totalRuns) || 0),
-        seenGuide:Boolean(saved.seenGuide)
+        bestStage:clampInt(saved.bestStage, 1, 999, 1),
+        totalWins:clampInt(saved.totalWins, 0, 999999, 0),
+        totalRuns:clampInt(saved.totalRuns, 0, 999999, 0),
+        seenGuide:saved.seenGuide === true
       };
     } catch (_) { return fallback; }
   }
 
   saveProfile() {
     try { localStorage.setItem(PROFILE_KEY, JSON.stringify(this.profile)); } catch (_) {}
+  }
+
+  getRunCheckpointKey() {
+    const user = TelegramBridge.app && TelegramBridge.app.initDataUnsafe && TelegramBridge.app.initDataUnsafe.user;
+    const rawId = user && user.id !== undefined ? String(user.id) : '';
+    return RUN_CHECKPOINT_KEY + (/^\d{1,20}$/.test(rawId) ? ':tg:' + rawId : ':web');
+  }
+
+  loadRunCheckpoint() {
+    if (!this.checkpointStore) return null;
+    const record = this.checkpointStore.load();
+    if (!record && this.checkpointStore.issue()) this.checkpointRecoveryFailed = true;
+    return record;
+  }
+
+  persistCheckpoint(record) {
+    if (!this.checkpointStore || !record) return false;
+    if (this.checkpointStore.commit(record)) {
+      this.checkpointRecord = record;
+      this.checkpointSaveFailed = false;
+      return true;
+    }
+    this.checkpointSaveFailed = true;
+    this.checkpointRecord = null;
+    return false;
+  }
+
+  clearRunCheckpoint() {
+    if (this.checkpointStore) this.checkpointStore.clear();
+    this.checkpointRecord = null;
+  }
+
+  flushRunCheckpoint() {
+    if (this.checkpointStore) this.checkpointStore.flush();
+  }
+
+  saveBattleCheckpoint() {
+    if (!this.run || !this.run.started || !RUN_CHECKPOINT) return false;
+    const record = RUN_CHECKPOINT.createBattle(
+      this.run, this.player, LOOT_ITEMS, RARITIES, Date.now(), this.battleStartRngState
+    );
+    const saved = this.persistCheckpoint(record);
+    if (saved) this.updateIntroResumeUI();
+    return saved;
+  }
+
+  saveCampCheckpoint() {
+    if (!this.run || !this.lastResultWin || !RUN_CHECKPOINT) return false;
+    const record = RUN_CHECKPOINT.createCamp(this.run, this.player, {
+      pendingLoot:this.pendingLoot,
+      lastReward:this.lastReward,
+      rewardRerolls:this.rewardRerolls,
+      campHealUsed:this.campHealUsed,
+      campHealBonus:this.campHealBonus,
+      lastCampHealGain:this.lastCampHealGain,
+      lootResolution:this.lootResolution,
+      selectedLoot:this.selectedLoot,
+      profileTotalWins:this.profile.totalWins,
+      profileBestStage:this.profile.bestStage,
+      stats:this.stats
+    }, LOOT_ITEMS, RARITIES, Date.now(), this.rng.getState());
+    const saved = this.persistCheckpoint(record);
+    if (saved) this.updateIntroResumeUI();
+    return saved;
+  }
+
+  restoreRunCheckpoint(record) {
+    if (!RUN_CHECKPOINT) return false;
+    const saved = RUN_CHECKPOINT.hydrate(record, LOOT_ITEMS, RARITIES);
+    if (!saved) return false;
+    this.rng.setState(saved.rngState);
+    this.run = saved.run;
+    this.setupBattle(null);
+    this.player.hp = Math.max(1, Math.min(this.player.maxHp, saved.player.hp));
+    this.player.ultimate = Math.max(0, Math.min(this.player.maxUltimate, saved.player.ultimate));
+    this.player.coins = this.run.coins;
+    this.checkpointRecord = record;
+    this.restoredFromCheckpoint = true;
+
+    if (saved.mode === 'camp' && saved.camp) {
+      // setupBattle consumes RNG for invisible reel positions; camp RNG must resume
+      // exactly after the committed reward transaction.
+      this.rng.setState(saved.rngState);
+      this.gameOver = true;
+      this.phase = 'result';
+      this.enemy.hp = 0;
+      this.lastResultWin = true;
+      this.lastOutcome = 'win';
+      this.rewardSettled = true;
+      this.pendingLoot = saved.camp.pendingLoot;
+      this.lastReward = saved.camp.lastReward;
+      this.rewardRerolls = saved.camp.rewardRerolls;
+      this.campHealUsed = saved.camp.campHealUsed;
+      this.campHealBonus = saved.camp.campHealBonus;
+      this.lastCampHealGain = saved.camp.lastCampHealGain;
+      this.lootResolution = saved.camp.lootResolution;
+      this.selectedLoot = saved.camp.selectedLoot;
+      this.run.lootChosen = Boolean(saved.camp.lootResolution);
+      this.stats.rounds = saved.camp.stats.rounds;
+      this.stats.dealt = saved.camp.stats.dealt;
+      this.stats.bestHit = saved.camp.stats.bestHit;
+      this.stats.combos = saved.camp.stats.combos;
+      this.profile.totalWins = Math.max(this.profile.totalWins, saved.camp.profileTotalWins);
+      this.profile.bestStage = Math.max(this.profile.bestStage, saved.camp.profileBestStage);
+      this.saveProfile();
+    }
+    return true;
   }
 
   buildGuide() {
@@ -2454,6 +2726,8 @@ class Game {
       this.guideBuilt = true;
     }
     this.guidePromptedThisSession = true;
+    clearTimeout(this.autoSpinTimer);
+    this.autoSpinTimer = null;
     this.guideReturnFocus = source === 'first_run' ? this.el.spinBtn : document.activeElement;
     this.setGuideBackgroundInert(true);
     overlay.classList.add('show');
@@ -2468,6 +2742,9 @@ class Game {
     overlay.classList.remove('show');
     overlay.setAttribute('aria-hidden', 'true');
     this.setGuideBackgroundInert(false);
+    const intro = document.getElementById('introOverlay');
+    if (intro && !intro.classList.contains('hidden')) this.setIntroBackgroundInert(true);
+    else if (this.el.resultOverlay && this.el.resultOverlay.classList.contains('show')) this.setResultBackgroundInert(true);
     if (completed && !this.profile.seenGuide) {
       this.profile.seenGuide = true;
       this.saveProfile();
@@ -2478,6 +2755,7 @@ class Game {
       !returnTarget.disabled && returnTarget.getClientRects && returnTarget.getClientRects().length > 0;
     if (canReturn) returnTarget.focus();
     else if (this.el.spinBtn && !this.el.spinBtn.disabled) this.el.spinBtn.focus();
+    if (this.autoSpin && !this.gameOver) this.scheduleAutoAction(420);
   }
 
   setResultBackgroundInert(active) {
@@ -2487,6 +2765,151 @@ class Game {
       if (active) target.setAttribute('inert', '');
       else target.removeAttribute('inert');
     });
+  }
+
+  setIntroBackgroundInert(active) {
+    ['header','arena','controls','resultOverlay'].forEach(function(id) {
+      const target = document.getElementById(id);
+      if (!target) return;
+      if (active) target.setAttribute('inert', '');
+      else target.removeAttribute('inert');
+    });
+  }
+
+  updateIntroResumeUI() {
+    const status = document.getElementById('resumeStatus');
+    const startBtn = document.getElementById('startBtn');
+    const newRunBtn = document.getElementById('newRunBtn');
+    const stage = document.getElementById('introStage');
+    const best = document.getElementById('introBest');
+    if (!status || !startBtn || !newRunBtn || !stage || !best) return;
+
+    const record = this.checkpointRecord;
+    if (record) {
+      const run = record.run;
+      const enemy = this.getEnemyForStage(run.stage);
+      const mode = record.mode;
+      const campResolved = mode === 'camp' && record.camp && Boolean(record.camp.lootResolution);
+      stage.textContent = mode === 'camp'
+        ? `ПОБЕДА СОХРАНЕНА · БОЙ ${run.stage}`
+        : `СОХРАНЁННЫЙ ЗАБЕГ · БОЙ ${run.stage} · КРУГ ${enemy.tier}`;
+      best.textContent = `Рекорд: ${this.profile.bestStage} · ${run.coins} 🪙`;
+      status.hidden = false;
+      status.textContent = mode === 'camp'
+        ? (campResolved
+            ? '💾 Награда и решение по трофею сохранены · можно продолжить забег'
+            : '💾 Награда уже зачислена · выбор трофея ждёт на этом устройстве')
+        : '💾 Автосохранение между боями · текущий бой начнётся с начала';
+      startBtn.textContent = mode === 'camp'
+        ? (campResolved ? 'ПРОДОЛЖИТЬ ЗАБЕГ' : 'ЗАБРАТЬ ТРОФЕЙ')
+        : `ПРОДОЛЖИТЬ · БОЙ ${run.stage}`;
+      startBtn.setAttribute('aria-label', mode === 'camp'
+        ? (campResolved
+            ? `Продолжить сохранённый забег после боя ${run.stage}`
+            : `Продолжить сохранённую награду за бой ${run.stage}`)
+        : `Продолжить сохранённый забег с боя ${run.stage} против ${enemy.name}`);
+      newRunBtn.hidden = false;
+      return;
+    }
+
+    stage.textContent = `ЗАБЕГ · БОЙ ${this.run.stage} · КРУГ ${this.enemyChar.tier}`;
+    best.textContent = `Рекорд: ${this.profile.bestStage}`;
+    startBtn.textContent = 'НАЧАТЬ ЗАБЕГ';
+    startBtn.setAttribute('aria-label', 'Начать новый забег');
+    newRunBtn.hidden = true;
+    if (this.checkpointRecoveryFailed) {
+      status.hidden = false;
+      status.textContent = 'Сохранение не удалось восстановить — начат новый забег';
+    } else if (this.checkpointSaveFailed) {
+      status.hidden = false;
+      status.textContent = 'Автосохранение недоступно · этот запуск продолжит работать без него';
+    } else {
+      status.hidden = true;
+      status.textContent = '';
+    }
+  }
+
+  openResetRunDialog() {
+    if (!this.checkpointRecord) return;
+    const overlay = document.getElementById('resetRunOverlay');
+    const copy = document.getElementById('resetRunCopy');
+    const run = this.checkpointRecord.run;
+    const equipped = ['gloves','boots','guard','charm'].filter(slot => !!run.loadout[slot]).length;
+    const trophyWord = equipped === 1 ? 'трофей' : (equipped > 1 && equipped < 5 ? 'трофея' : 'трофеев');
+    document.getElementById('confirmRunKicker').textContent = 'Сохранённый забег';
+    document.getElementById('resetRunTitle').textContent = 'Начать новый забег?';
+    copy.textContent = `Бой ${run.stage}, ${run.coins} монет и ${equipped} ${trophyWord} будут удалены. Личный рекорд сохранится.`;
+    document.getElementById('confirmRunActionBtn').textContent = 'Сбросить и начать';
+    this.confirmDialogAction = 'discard';
+    this.resetDialogReturnFocus = document.activeElement;
+    this.setConfirmBackgroundInert(true);
+    overlay.classList.add('show');
+    overlay.setAttribute('aria-hidden', 'false');
+    document.getElementById('keepRunBtn').focus();
+  }
+
+  openExitBattleDialog() {
+    if (!this.checkpointRecord) { this.backToIntro(); return; }
+    this.autoSpin = false;
+    clearTimeout(this.autoSpinTimer);
+    this.autoSpinTimer = null;
+    if (this.el.autoSpinToggle) this.el.autoSpinToggle.checked = false;
+    const overlay = document.getElementById('resetRunOverlay');
+    document.getElementById('confirmRunKicker').textContent = 'Автосохранение';
+    document.getElementById('resetRunTitle').textContent = 'Выйти в меню?';
+    document.getElementById('resetRunCopy').textContent = 'Незавершённый бой начнётся заново. Этап, монеты и трофеи сохранятся.';
+    document.getElementById('confirmRunActionBtn').textContent = 'Выйти в меню';
+    this.confirmDialogAction = 'exit';
+    this.resetDialogReturnFocus = document.activeElement;
+    this.setConfirmBackgroundInert(true);
+    overlay.classList.add('show');
+    overlay.setAttribute('aria-hidden', 'false');
+    document.getElementById('keepRunBtn').focus();
+  }
+
+  setConfirmBackgroundInert(active) {
+    ['header','arena','controls','introOverlay','resultOverlay'].forEach(function(id) {
+      const target = document.getElementById(id);
+      if (!target) return;
+      if (active) target.setAttribute('inert', '');
+      else target.removeAttribute('inert');
+    });
+  }
+
+  closeResetRunDialog(restoreFocus) {
+    const overlay = document.getElementById('resetRunOverlay');
+    overlay.classList.remove('show');
+    overlay.setAttribute('aria-hidden', 'true');
+    this.setConfirmBackgroundInert(false);
+    const intro = document.getElementById('introOverlay');
+    if (intro && !intro.classList.contains('hidden')) this.setIntroBackgroundInert(true);
+    else if (this.el.resultOverlay && this.el.resultOverlay.classList.contains('show')) this.setResultBackgroundInert(true);
+    if (restoreFocus !== false && this.resetDialogReturnFocus && typeof this.resetDialogReturnFocus.focus === 'function') {
+      this.resetDialogReturnFocus.focus();
+    }
+  }
+
+  confirmRunDialog() {
+    if (this.confirmDialogAction === 'discard') this.discardSavedRun();
+    else if (this.confirmDialogAction === 'exit') {
+      this.closeResetRunDialog(false);
+      this.backToIntro();
+    }
+  }
+
+  discardSavedRun() {
+    const oldStage = this.checkpointRecord ? this.checkpointRecord.run.stage : 1;
+    this.closeResetRunDialog(false);
+    this.clearRunCheckpoint();
+    this.checkpointRecoveryFailed = false;
+    this.checkpointSaveFailed = false;
+    this.startNewRun();
+    this.buildReels();
+    this.render();
+    this.setIntroBackgroundInert(true);
+    this.updateIntroResumeUI();
+    Telemetry.track('run_checkpoint_discard', { stage:oldStage });
+    document.getElementById('startBtn').focus();
   }
 
   setRestartState(text, label, disabled) {
@@ -2580,6 +3003,9 @@ class Game {
       loadout:{ gloves:null, boots:null, guard:null, charm:null }
     };
     this.pendingLoot = [];
+    this.lootResolution = '';
+    this.selectedLoot = null;
+    this.restoredFromCheckpoint = false;
     this.setupBattle(null);
   }
 
@@ -2615,6 +3041,7 @@ class Game {
 
   setupBattle(carry) {
     this.runToken = (this.runToken || 0) + 1;
+    this.battleStartRngState = this.rng.getState();
     this.playerChar = CHARACTERS.reeves;
     this.enemyChar  = this.getEnemyForStage(this.run.stage);
     this.gearStats = this.getGearStats();
@@ -2671,6 +3098,8 @@ class Game {
     this.offerViewedForBattle = false;
     this.pendingLoot = [];
     this.run.lootChosen = false;
+    this.lootResolution = '';
+    this.selectedLoot = null;
     this.setResultBackgroundInert(false);
     if (this.el.resultOverlay) {
       this.el.resultOverlay.classList.remove('show');
@@ -3107,12 +3536,16 @@ class Game {
   scheduleAutoAction(delay) {
     clearTimeout(this.autoSpinTimer);
     this.autoSpinTimer = null;
-    if (!this.autoSpin || this.gameOver) return;
+    const guide = document.getElementById('guideOverlay');
+    if (!this.autoSpin || this.gameOver || !APP_ACTIVITY.active || (guide && guide.classList.contains('show'))) return;
     const runToken = this.runToken;
     this.autoSpinTimer = setTimeout(() => {
       this.autoSpinTimer = null;
-      if (!this.autoSpin || this.gameOver || runToken !== this.runToken) return;
-      if (this.phase === 'prepare') this.doSpin();
+      if (!this.autoSpin || this.gameOver || !APP_ACTIVITY.active || runToken !== this.runToken) return;
+      if (this.phase === 'prepare') {
+        if (this.player.ultimate >= this.player.maxUltimate && !this.ultimateActive) this.activateUltimate();
+        this.doSpin();
+      }
       else if (this.phase === 'correction') this.resolve();
     }, Math.max(0, Number(delay) || 0));
   }
@@ -3482,7 +3915,9 @@ class Game {
 
     // Панель бойца дёргается
     const panel = victim === 'player' ? this.el.playerPanel : this.el.enemyPanel;
-    panel.classList.remove('hurt'); void panel.offsetWidth; panel.classList.add('hurt');
+    if (!LITE_EFFECTS) {
+      panel.classList.remove('hurt'); void panel.offsetWidth; panel.classList.add('hurt');
+    }
   }
 
   showBlock(victim, slot) {
@@ -3823,50 +4258,86 @@ class Game {
         this.profile.totalWins++;
         this.pendingLoot = this.rollLootChoices(this.run.stage);
         this.lastReward = reward;
+        this.lootResolution = '';
+        this.selectedLoot = null;
       } else {
         this.lastReward = 0;
       }
+      if (win) this.saveCampCheckpoint();
+      else this.clearRunCheckpoint();
       this.saveProfile();
     }
     this.render();
 
     setTimeout(() => {
       if (runToken !== this.runToken || !this.gameOver) return;
-      this.el.resultOverlay.classList.add('show');
-      this.el.resultOverlay.setAttribute('aria-hidden', 'false');
-      this.setResultBackgroundInert(true);
-      document.getElementById('resultCrest').textContent = win ? '🏆' : (draw ? '⚖️' : '💀');
-      const t = document.getElementById('resultTitle');
-      t.textContent = win ? 'ПОБЕДА' : (draw ? 'НИЧЬЯ' : 'ПОРАЖЕНИЕ');
-      t.className = 'result-title ' + (win ? 'win' : 'lose');
-      const nextEnemy = this.getEnemyForStage(this.run.stage + 1);
-      document.getElementById('resultSub').textContent = win
-        ? `${this.enemyChar.name} повержен. Следующий: ${nextEnemy.name}.`
-        : (draw ? 'Оба бойца на полу. Забег окончен.' : `${this.enemyChar.name} остановил твой забег.`);
-      document.getElementById('resultStats').innerHTML = [
-        { v: this.run.stage, l:'Бой' },
-        { v: this.stats.rounds || this.round, l:'Раундов' },
-        { v: this.stats.dealt, l:'Урона нанёс' },
-        { v: this.stats.bestHit, l:'Лучший удар' },
-        { v: this.stats.combos, l:'Комбо' }
-      ].map(s => `<div class="stat-card"><div class="sv">${s.v}</div><div class="sl">${s.l}</div></div>`).join('');
-      const coachSummary = this.renderFightCoach(outcome);
+      this.presentResult(outcome, false);
+    }, 700);
+  }
 
-      const rewardLine = document.getElementById('resultReward');
-      const lootPanel = document.getElementById('lootPanel');
-      rewardLine.textContent = win ? `Награда: +${this.lastReward} 🪙 · в банке ${this.run.coins}` : `Рекорд забега: бой ${this.profile.bestStage}`;
-      if (win) {
-        lootPanel.hidden = false;
-        this.renderLootChoices();
-        this.setRestartState('ВЫБЕРИ ТРОФЕЙ', 'Сначала выбери один трофей', true);
-        this.renderCampActions();
+  presentResult(outcome, restored) {
+    const win = outcome === 'win';
+    const draw = outcome === 'draw';
+    document.getElementById('introOverlay').classList.add('hidden');
+    this.setIntroBackgroundInert(false);
+    this.el.resultOverlay.classList.add('show');
+    this.el.resultOverlay.setAttribute('aria-hidden', 'false');
+    this.setResultBackgroundInert(true);
+    document.getElementById('resultCrest').textContent = win ? '🏆' : (draw ? '⚖️' : '💀');
+    const title = document.getElementById('resultTitle');
+    title.textContent = win ? 'ПОБЕДА' : (draw ? 'НИЧЬЯ' : 'ПОРАЖЕНИЕ');
+    title.className = 'result-title ' + (win ? 'win' : 'lose');
+    const nextEnemy = this.getEnemyForStage(this.run.stage + 1);
+    document.getElementById('resultSub').textContent = win
+      ? `${this.enemyChar.name} повержен. Следующий: ${nextEnemy.name}.`
+      : (draw ? 'Оба бойца на полу. Забег окончен.' : `${this.enemyChar.name} остановил твой забег.`);
+    document.getElementById('resultStats').innerHTML = [
+      { v: this.run.stage, l:'Бой' },
+      { v: this.stats.rounds || this.round, l:'Раундов' },
+      { v: this.stats.dealt, l:'Урона нанёс' },
+      { v: this.stats.bestHit, l:'Лучший удар' },
+      { v: this.stats.combos, l:'Комбо' }
+    ].map(s => `<div class="stat-card"><div class="sv">${s.v}</div><div class="sl">${s.l}</div></div>`).join('');
+    const coachSummary = this.renderFightCoach(outcome);
+
+    const rewardLine = document.getElementById('resultReward');
+    const lootPanel = document.getElementById('lootPanel');
+    rewardLine.textContent = win ? `Награда: +${this.lastReward} 🪙 · в банке ${this.run.coins}` : `Рекорд забега: бой ${this.profile.bestStage}`;
+    if (win) {
+      lootPanel.hidden = false;
+      this.renderLootChoices();
+      if (this.run.lootChosen) {
+        const cards = document.querySelectorAll('.loot-card');
+        const selectedIndex = this.selectedLoot ? this.pendingLoot.findIndex(item =>
+          item.id === this.selectedLoot.id && item.rarity === this.selectedLoot.rarity
+        ) : -1;
+        cards.forEach(function(card, index) {
+          const selected = selectedIndex === index;
+          card.disabled = true;
+          card.classList.toggle('selected', selected);
+          card.classList.toggle('dimmed', !selected);
+          card.setAttribute('aria-pressed', String(selected));
+          if (selected) {
+            const head = card.querySelector('.loot-compare-head');
+            if (head) { head.textContent = 'Экипировано'; head.className = 'loot-compare-head upgrade'; }
+          }
+        });
+        const nextLabel = this.run.stage % 6 === 0 ? 'Начать новый круг' : 'Перейти к следующему бою';
+        this.setRestartState(this.run.stage % 6 === 0 ? 'НОВЫЙ КРУГ' : 'СЛЕДУЮЩИЙ БОЙ', nextLabel, false);
+        this.renderCampActions(restored ? '💾 Награда и выбор восстановлены · можно продолжать' : undefined);
       } else {
-        lootPanel.hidden = true;
-        document.getElementById('lootChoices').innerHTML = '';
-        this.setRestartState('НОВЫЙ ЗАБЕГ', 'Начать новый забег', false);
+        this.setRestartState('ВЫБЕРИ ТРОФЕЙ', 'Сначала выбери один трофей', true);
+        this.renderCampActions(restored ? '💾 Награда восстановлена · выбери трофей или разбери витрину' : undefined);
       }
-      this.renderLoadout('resultLoadout');
-      this.renderDemoOffer();
+    } else {
+      lootPanel.hidden = true;
+      document.getElementById('lootChoices').innerHTML = '';
+      this.setRestartState('НОВЫЙ ЗАБЕГ', 'Начать новый забег', false);
+    }
+    this.renderLoadout('resultLoadout');
+    this.renderDemoOffer();
+
+    if (!restored) {
       Telemetry.track('battle_result', {
         stage:this.run.stage, rounds:this.stats.rounds || this.round,
         result:outcome, enemy:this.enemyChar.id,
@@ -3874,13 +4345,11 @@ class Game {
         nudges:this.stats.nudges, holds:this.stats.holdsSet, ult_uses:this.stats.ultUses,
         risky_resolves:this.stats.riskyResolves
       });
-
-      this.focusResultPrimary(win);
-
       if (win) { Sfx.win(); Fx.confetti(); }
       else Sfx.lose();
       TelegramBridge.notification(win ? 'success' : 'error');
-    }, 700);
+    }
+    this.focusResultPrimary(win);
   }
 
   rollRarity(stage) {
@@ -4055,6 +4524,7 @@ class Game {
     this.player.coins = this.run.coins;
     this.rewardRerolls++;
     this.pendingLoot = this.rollLootChoices(this.run.stage);
+    this.saveCampCheckpoint();
     this.renderLootChoices();
     this.renderCampActions(`Новая витрина готова · списано ${cost} 🪙`);
     this.render();
@@ -4067,6 +4537,9 @@ class Game {
     this.run.coins += 2;
     this.player.coins = this.run.coins;
     this.run.lootChosen = true;
+    this.lootResolution = 'salvaged';
+    this.selectedLoot = null;
+    this.saveCampCheckpoint();
     document.querySelectorAll('.loot-card').forEach(function(card) {
       card.disabled = true;
       card.classList.add('dimmed');
@@ -4091,6 +4564,7 @@ class Game {
     this.campHealBonus = offer.gain;
     this.lastCampHealGain = offer.gain;
     this.campHealUsed = true;
+    this.saveCampCheckpoint();
     this.renderCampActions(`Следующий бой: гарантированно +${offer.gain} HP · списано 6 🪙`);
     this.render();
     Sfx.heal();
@@ -4102,6 +4576,9 @@ class Game {
     const item = this.pendingLoot[index];
     this.run.loadout[item.slot] = item;
     this.run.lootChosen = true;
+    this.lootResolution = 'selected';
+    this.selectedLoot = item;
+    this.saveCampCheckpoint();
     const cards = document.querySelectorAll('.loot-card');
     cards.forEach(function(card, cardIndex) {
       card.disabled = true;
@@ -4132,6 +4609,7 @@ class Game {
       const item = this.run.loadout[slot];
       const chip = document.createElement('div');
       chip.className = 'loadout-chip';
+      chip.setAttribute('role', 'listitem');
       if (item) {
         const img = document.createElement('img'); img.src = item.asset; img.alt = '';
         const copy = document.createElement('span');
@@ -4157,11 +4635,13 @@ class Game {
       const carry = { hp:this.player.hp, ultimate:this.player.ultimate, campHealBonus:this.campHealBonus };
       this.run.stage++;
       this.setupBattle(carry);
+      this.saveBattleCheckpoint();
     } else {
       this.profile.totalRuns++;
       this.saveProfile();
       this.startNewRun();
       this.run.started = true;
+      this.saveBattleCheckpoint();
     }
     this.buildReels();
     this.render();
@@ -4339,6 +4819,69 @@ class Game {
       .map(e => `<div class="event-entry ${e.type}">${e.text}</div>`).join('');
   }
 
+  enterFromIntro() {
+    const intro = document.getElementById('introOverlay');
+    const resumed = Boolean(this.checkpointRecord && this.restoredFromCheckpoint);
+    const resumeMode = this.checkpointRecord ? this.checkpointRecord.mode : '';
+    const shouldOpenGuide = !this.profile.seenGuide && !this.guidePromptedThisSession && resumeMode !== 'camp';
+
+    Telemetry.firstAction(resumeMode === 'camp' ? 'resume_reward' : 'start_run');
+    Sfx.init(); Sfx.resume();
+    TelegramBridge.impact('medium');
+    TelegramBridge.enterGame();
+    intro.classList.add('hidden');
+    this.setIntroBackgroundInert(false);
+
+    if (resumeMode === 'camp' && this.gameOver && this.lastResultWin) {
+      Telemetry.track('run_checkpoint_resume', { mode:'camp', stage:this.run.stage });
+      this.presentResult('win', true);
+      return;
+    }
+
+    if (!this.run.started) {
+      this.run.started = true;
+      this.profile.totalRuns++;
+      this.saveProfile();
+      this.saveBattleCheckpoint();
+    }
+    Telemetry.track(resumed ? 'run_checkpoint_resume' : 'battle_start', {
+      mode:resumed ? 'battle' : 'new', stage:this.run.stage, enemy:this.enemyChar.id
+    });
+    Sfx.combo();
+    setTimeout(() => Fx.resize(), 100);
+    this.addEvent('system', `🎮 Бой ${this.run.stage}: ${this.enemyChar.name}`);
+    this.addEvent('special', `♟ ${this.enemyChar.trait}: ${this.enemyChar.traitDesc}`);
+    if (resumed) this.addEvent('system', `💾 Забег восстановлен: бой ${this.run.stage} · ${this.run.coins} 🪙`);
+    else this.addEvent('system', '💡 Стойка + SPIN. Space — крутить');
+    this.addEvent('system', '📌 1–3 барабан · ↑↓ нудж · H холд');
+    this.restoredFromCheckpoint = false;
+    this.checkpointRecoveryFailed = false;
+    if (shouldOpenGuide) setTimeout(() => this.openGuide('first_run'), 180);
+  }
+
+  handleBackRequest() {
+    const resetOverlay = document.getElementById('resetRunOverlay');
+    if (resetOverlay && resetOverlay.classList.contains('show')) {
+      this.closeResetRunDialog(true);
+      return;
+    }
+    const guideOverlay = document.getElementById('guideOverlay');
+    if (guideOverlay && guideOverlay.classList.contains('show')) {
+      this.closeGuide(false);
+      return;
+    }
+    const intro = document.getElementById('introOverlay');
+    if (intro && intro.classList.contains('hidden') && !this.gameOver && this.run && this.run.started) {
+      if (this.spinning || this.phase === 'spin' || this.phase === 'resolve') {
+        this.backToIntro();
+        return;
+      }
+      this.openExitBattleDialog();
+      return;
+    }
+    this.backToIntro();
+  }
+
   backToIntro() {
     const intro = document.getElementById('introOverlay');
     if (!intro || !intro.classList.contains('hidden')) {
@@ -4350,6 +4893,7 @@ class Game {
     this.autoSpin = false;
     clearTimeout(this.autoSpinTimer);
     this.autoSpinTimer = null;
+    Sfx.suspend();
     if (this.el.autoSpinToggle) this.el.autoSpinToggle.checked = false;
     [...this.pViews, ...this.eViews].forEach(view => {
       MotionFrame.cancel(view.raf);
@@ -4361,12 +4905,20 @@ class Game {
     this.el.resultOverlay.classList.remove('show');
     this.el.resultOverlay.setAttribute('aria-hidden', 'true');
     this.setResultBackgroundInert(false);
-    this.reset();
+    if (this.checkpointRecord && this.restoreRunCheckpoint(this.checkpointRecord)) {
+      // A live fight rolls back to its exact deterministic start; a camp result
+      // stays settled and can never award its reward twice.
+    } else {
+      this.startNewRun();
+    }
     this.buildReels();
     this.render();
     intro.classList.remove('hidden');
+    this.setIntroBackgroundInert(true);
+    this.updateIntroResumeUI();
     Sfx.click();
     TelegramBridge.leaveGame();
+    document.getElementById('startBtn').focus();
   }
 
   // ─── ПРИВЯЗКИ ─────────────────────────────────────
@@ -4409,10 +4961,15 @@ class Game {
     document.getElementById('guideOverlay').addEventListener('click', (event) => {
       if (event.target === event.currentTarget) this.closeGuide(false);
     });
+    document.getElementById('newRunBtn').addEventListener('click', () => this.openResetRunDialog());
+    document.getElementById('keepRunBtn').addEventListener('click', () => this.closeResetRunDialog(true));
+    document.getElementById('confirmRunActionBtn').addEventListener('click', () => this.confirmRunDialog());
+    document.getElementById('resetRunOverlay').addEventListener('click', (event) => {
+      if (event.target === event.currentTarget) this.closeResetRunDialog(true);
+    });
 
     const soundBtn = document.getElementById('soundBtn');
     soundBtn.addEventListener('click', () => {
-      Sfx.resume();
       const enabled = Sfx.toggle();
       soundBtn.textContent = enabled ? '🔊' : '🔇';
       soundBtn.setAttribute('aria-pressed', String(enabled));
@@ -4421,6 +4978,21 @@ class Game {
 
     // Горячие клавиши
     document.addEventListener('keydown', (e) => {
+      const resetOverlay = document.getElementById('resetRunOverlay');
+      if (resetOverlay.classList.contains('show')) {
+        if (e.code === 'Escape') { e.preventDefault(); this.closeResetRunDialog(true); }
+        if (e.code === 'Tab') {
+          const focusable = Array.prototype.slice.call(resetOverlay.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+            .filter(function(node) { return !node.disabled && node.getClientRects().length > 0; });
+          if (focusable.length) {
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+          }
+        }
+        return;
+      }
       const guideOverlay = document.getElementById('guideOverlay');
       if (guideOverlay.classList.contains('show')) {
         if (e.code === 'Escape') { e.preventDefault(); this.closeGuide(false); }
@@ -4438,7 +5010,11 @@ class Game {
         return;
       }
       if (document.getElementById('introOverlay').classList.contains('hidden') === false) {
-        if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); document.getElementById('startBtn').click(); }
+        if (e.code === 'Space' || e.code === 'Enter') {
+          const target = e.target;
+          const interactive = target && target.closest && target.closest('button, [href], input, select, textarea, summary');
+          if (!interactive) { e.preventDefault(); document.getElementById('startBtn').click(); }
+        }
         return;
       }
       if (this.gameOver && this.el.resultOverlay.classList.contains('show')) {
@@ -4484,10 +5060,16 @@ class Game {
 
 // Небольшой read-only контракт для smoke-тестов и проверки баланса.
 window.__SPIN_FIGHTER_V2__ = {
-  version:'2.3.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
+  version:'2.4.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
   enemies:ENEMY_ROSTER, loot:LOOT_ITEMS, rarities:RARITIES,
-  resultIntelligence:RESULT_IQ,
-  performance:{ batteryMode:LITE_EFFECTS, motionFps:LITE_EFFECTS ? 30 : 60, fxFrameMs:LITE_EFFECTS ? 42 : 0 }
+  resultIntelligence:RESULT_IQ, runCheckpoint:RUN_CHECKPOINT,
+  performance:{
+    batteryMode:LITE_EFFECTS,
+    telegramPerformanceClass:TELEGRAM_PERFORMANCE_CLASS,
+    motionFps:LITE_EFFECTS ? 30 : 60,
+    fxFrameMs:LITE_EFFECTS ? 50 : 0,
+    zeroActivityLifecycle:true
+  }
 };
 
 // ─── СТАРТ ─────────────────────────────────────────────
@@ -4497,26 +5079,20 @@ document.addEventListener('DOMContentLoaded', () => {
   Fx.init(document.getElementById('fxCanvas'));
   const game = new Game();
   window.game = game;
-
-  document.getElementById('startBtn').addEventListener('click', () => {
-    const shouldOpenGuide = !game.profile.seenGuide && !game.guidePromptedThisSession;
-    if (!game.run.started) {
-      game.run.started = true;
-      game.profile.totalRuns++;
-      game.saveProfile();
+  APP_ACTIVITY.subscribe(active => {
+    if (!active) {
+      clearTimeout(game.autoSpinTimer);
+      game.autoSpinTimer = null;
+      Sfx.suspend();
+    } else if (game.autoSpin && !game.gameOver) {
+      game.scheduleAutoAction(420);
     }
-    Telemetry.firstAction('start_run');
-    Telemetry.track('battle_start', { stage:game.run.stage, enemy:game.enemyChar.id });
-    Sfx.init(); Sfx.resume(); Sfx.combo();
-    TelegramBridge.impact('medium');
-    TelegramBridge.enterGame();
-    document.getElementById('introOverlay').classList.add('hidden');
-    setTimeout(() => Fx.resize(), 100);
-    game.addEvent('system', `🎮 Бой ${game.run.stage}: ${game.enemyChar.name}`);
-    game.addEvent('special', `♟ ${game.enemyChar.trait}: ${game.enemyChar.traitDesc}`);
-    game.addEvent('system', '💡 Стойка + SPIN. Space — крутить');
-    game.addEvent('system', '📌 1–3 барабан · ↑↓ нудж · H холд');
-    if (shouldOpenGuide) setTimeout(() => game.openGuide('first_run'), 180);
+  });
+
+  document.getElementById('startBtn').addEventListener('click', () => game.enterFromIntro());
+  window.addEventListener('pagehide', () => game.flushRunCheckpoint());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) game.flushRunCheckpoint();
   });
 
   window.addEventListener('resize', () => {

@@ -21,6 +21,9 @@ const TEXT_EXTENSIONS = new Set([
 
 const PLACEHOLDER_NAMES = ['APP_NAME', 'BOT_USERNAME', 'SHORT_NAME'];
 const IMAGE_EXTENSIONS = new Set(['.avif', '.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp']);
+const FONT_EXTENSIONS = new Set(['.otf', '.ttf', '.woff', '.woff2']);
+const AUDIO_EXTENSIONS = new Set(['.aac', '.m4a', '.mp3', '.ogg', '.opus', '.wav']);
+const VIDEO_EXTENSIONS = new Set(['.mov', '.mp4', '.webm']);
 
 function isInside(parent, child) {
   const path = relative(parent, child);
@@ -199,6 +202,33 @@ function assertPerformanceContract(root, corpus, indexHtml, sourceMode) {
     const moduleSource = readFileSync(modulePath, 'utf8');
     assert.match(moduleSource, /export function createFrameScheduler\s*\(/, 'Missing shared frame scheduler');
     assert.match(moduleSource, /export function createPerformanceController\s*\(/, 'Missing performance controller');
+    assert.match(moduleSource, /createActiveTask\s*\(/, 'Missing lifecycle-aware periodic task scheduler');
+    assert.match(moduleSource, /registerActivityResource\s*\(/, 'Missing media/network resource lifecycle registry');
+    assert.match(moduleSource, /setMode\s*\(/, 'Missing runtime battery-mode override');
+
+    const applicationSources = walk(resolve(root, 'src')).filter(path => {
+      const local = relative(resolve(root, 'src'), path).split(sep).join('/');
+      return /\.(?:js|mjs)$/i.test(path) && local !== 'performance.js';
+    });
+    for (const path of applicationSources) {
+      const applicationSource = readFileSync(path, 'utf8');
+      assert.doesNotMatch(
+        applicationSource,
+        /\brequestAnimationFrame\s*\(/,
+        `Use performance.createFrameLoop() instead of a private rAF loop: ${relative(root, path)}`
+      );
+      assert.doesNotMatch(
+        applicationSource,
+        /\bsetInterval\s*\(/,
+        `Use performance.createActiveTask() instead of setInterval(): ${relative(root, path)}`
+      );
+    }
+
+    const stylesPath = resolve(root, 'src', 'styles.css');
+    const styles = existsSync(stylesPath) ? readFileSync(stylesPath, 'utf8') : '';
+    assert.match(styles, /data-performance-class=["']low["']/, 'Missing low-profile CSS degradation');
+    assert.match(styles, /data-reduced-motion=["']true["']/, 'Missing reduced-motion CSS degradation');
+    assert.match(styles, /data-app-active=["']false["']/, 'Missing inactive CSS animation pause');
   }
 
   assert.ok(corpus.includes('Telegram-Android'), 'Missing Telegram Android performance-class detection');
@@ -228,6 +258,13 @@ function assertPerformanceContract(root, corpus, indexHtml, sourceMode) {
     assert.match(tag, /\bwidth\s*=\s*['"]?\d+/i, `Image is missing an intrinsic width: ${tag}`);
     assert.match(tag, /\bheight\s*=\s*['"]?\d+/i, `Image is missing an intrinsic height: ${tag}`);
   }
+  for (const match of indexHtml.matchAll(/<(?:audio|video)\b[^>]*>/gi)) {
+    const tag = match[0];
+    if (/\bautoplay\b/i.test(tag)) {
+      assert.match(tag, /\bmuted\b/i, `Autoplay media must be muted: ${tag}`);
+      assert.match(tag, /\bplaysinline\b/i, `Autoplay media must be inline: ${tag}`);
+    }
+  }
 }
 
 function readPerformanceBudget(root) {
@@ -243,6 +280,10 @@ function readPerformanceBudget(root) {
     'maxCssBytes',
     'maxImageBytes',
     'maxTotalImageBytes',
+    'maxFontBytes',
+    'maxAudioBytes',
+    'maxVideoBytes',
+    'maxWasmBytes',
     'maxTotalBytes'
   ]) {
     assert.ok(Number.isFinite(budget[key]) && budget[key] > 0, `Invalid performance budget: ${key}`);
@@ -253,7 +294,7 @@ function readPerformanceBudget(root) {
 function assertPerformanceBudget(root, files) {
   const budget = readPerformanceBudget(root);
   const runtimeFiles = files.filter(path => extname(path).toLowerCase() !== '.map');
-  const totals = { html: 0, javascript: 0, css: 0, images: 0, total: 0 };
+  const totals = { html: 0, javascript: 0, css: 0, images: 0, fonts: 0, audio: 0, video: 0, wasm: 0, total: 0 };
 
   for (const path of runtimeFiles) {
     const extension = extname(path).toLowerCase();
@@ -265,6 +306,22 @@ function assertPerformanceBudget(root, files) {
     if (IMAGE_EXTENSIONS.has(extension)) {
       totals.images += bytes;
       assert.ok(bytes <= budget.maxImageBytes, `${relative(root, path)} exceeds maxImageBytes (${bytes} > ${budget.maxImageBytes})`);
+    }
+    if (FONT_EXTENSIONS.has(extension)) {
+      totals.fonts += bytes;
+      assert.ok(bytes <= budget.maxFontBytes, `${relative(root, path)} exceeds maxFontBytes (${bytes} > ${budget.maxFontBytes})`);
+    }
+    if (AUDIO_EXTENSIONS.has(extension)) {
+      totals.audio += bytes;
+      assert.ok(bytes <= budget.maxAudioBytes, `${relative(root, path)} exceeds maxAudioBytes (${bytes} > ${budget.maxAudioBytes})`);
+    }
+    if (VIDEO_EXTENSIONS.has(extension)) {
+      totals.video += bytes;
+      assert.ok(bytes <= budget.maxVideoBytes, `${relative(root, path)} exceeds maxVideoBytes (${bytes} > ${budget.maxVideoBytes})`);
+    }
+    if (extension === '.wasm') {
+      totals.wasm += bytes;
+      assert.ok(bytes <= budget.maxWasmBytes, `${relative(root, path)} exceeds maxWasmBytes (${bytes} > ${budget.maxWasmBytes})`);
     }
   }
 

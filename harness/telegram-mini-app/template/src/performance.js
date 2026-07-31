@@ -35,10 +35,12 @@ function normalizedMode(value) {
   return /^(?:auto|low|balanced|high)$/.test(mode) ? mode : 'auto';
 }
 
-function detectProfile(config, reducedMotion, telegramClass, memory, cores) {
-  var configured = normalizedMode(config.performanceMode);
-  if (configured !== 'auto') return { profile: configured, reason: 'runtime-config' };
+function detectProfile(config, reducedMotion, telegramClass, memory, cores, modeOverride) {
+  var configured = normalizedMode(modeOverride || config.performanceMode);
   if (reducedMotion) return { profile: 'low', reason: 'reduced-motion' };
+  if (configured !== 'auto') {
+    return { profile: configured, reason: modeOverride ? 'runtime-override' : 'runtime-config' };
+  }
   if (telegramClass === 'LOW') return { profile: 'low', reason: 'telegram-low' };
   if (telegramClass === 'AVERAGE') return { profile: 'balanced', reason: 'telegram-average' };
   if (telegramClass === 'HIGH') return { profile: 'high', reason: 'telegram-high' };
@@ -144,10 +146,14 @@ export function createPerformanceController(options) {
   var destroyed = false;
   var frameRequest = 0;
   var wakeTimer = 0;
+  var activeTaskTimer = 0;
   var listeners = [];
   var tasks = [];
+  var activeTasks = [];
+  var resources = [];
   var telegramActive = true;
   var pageSuspended = false;
+  var modeOverride = '';
   var telegramClass = telegramAndroidClass(navigator.userAgent);
   var memory = Math.max(0, finiteNumber(navigator.deviceMemory, 0));
   var cores = Math.max(0, finiteNumber(navigator.hardwareConcurrency, 0));
@@ -219,6 +225,10 @@ export function createPerformanceController(options) {
     return monotonicNow();
   }
 
+  function minimumActiveTaskInterval() {
+    return Math.max(250, finiteNumber(config.minimumActiveTaskIntervalMs, 1000));
+  }
+
   function nextTaskTiming(now) {
     var timing = { delay: Infinity, interval: Infinity };
     var index;
@@ -280,6 +290,106 @@ export function createPerformanceController(options) {
     }
   }
 
+  function reportActiveTaskError(error) {
+    if (window.console && isFunction(window.console.error)) {
+      window.console.error('Telegram Mini App active task failed', error);
+    }
+  }
+
+  function cancelActiveTaskTimer() {
+    if (activeTaskTimer) window.clearTimeout(activeTaskTimer);
+    activeTaskTimer = 0;
+  }
+
+  function resetActiveTaskClocks() {
+    var index;
+    for (index = 0; index < activeTasks.length; index += 1) {
+      if (!activeTasks[index].busy) activeTasks[index].nextTime = -1;
+    }
+  }
+
+  function hasRunningActiveTasks() {
+    var index;
+    for (index = 0; index < activeTasks.length; index += 1) {
+      if (activeTasks[index].running && !activeTasks[index].busy) return true;
+    }
+    return false;
+  }
+
+  function scheduleActiveTasks(now) {
+    if (activeTaskTimer || !state.active || !hasRunningActiveTasks() || destroyed) return;
+    var current = isFinite(now) ? now : currentTime();
+    var nextTime = Infinity;
+    var index;
+    for (index = 0; index < activeTasks.length; index += 1) {
+      var task = activeTasks[index];
+      if (!task.running || task.busy) continue;
+      if (task.nextTime < 0) task.nextTime = current + (task.runImmediately ? 0 : task.interval);
+      nextTime = Math.min(nextTime, task.nextTime);
+    }
+    if (!isFinite(nextTime)) return;
+    activeTaskTimer = window.setTimeout(function () {
+      activeTaskTimer = 0;
+      runActiveTasks();
+    }, Math.max(0, nextTime - current));
+  }
+
+  function settleActiveTask(task) {
+    if (task.destroyed) return;
+    task.busy = false;
+    task.nextTime = currentTime() + task.interval;
+    scheduleActiveTasks();
+  }
+
+  function watchActiveTask(task, result) {
+    result.then(
+      function () { settleActiveTask(task); },
+      function (error) { reportActiveTaskError(error); settleActiveTask(task); }
+    );
+  }
+
+  function runActiveTasks() {
+    if (!state.active || destroyed) return;
+    var now = currentTime();
+    var queue = activeTasks.slice();
+    var index;
+    for (index = 0; index < queue.length; index += 1) {
+      var task = queue[index];
+      if (!task.running || task.busy || task.destroyed || activeTasks.indexOf(task) < 0) continue;
+      if (task.nextTime > now + 1) continue;
+      task.nextTime = now + task.interval;
+      try {
+        var result = task.callback(frameState);
+        if (result && isFunction(result.then)) {
+          task.busy = true;
+          watchActiveTask(task, result);
+        }
+      } catch (error) {
+        reportActiveTaskError(error);
+      }
+    }
+    scheduleActiveTasks(now);
+  }
+
+  function syncResource(resource, active) {
+    if (resource.destroyed || resource.active === active) return;
+    resource.active = active;
+    try {
+      var result = null;
+      if (active && resource.resume) result = resource.resume(frameState);
+      if (!active && resource.pause) result = resource.pause(frameState);
+      if (result && isFunction(result.then)) result.then(null, reportActiveTaskError);
+    } catch (error) {
+      reportActiveTaskError(error);
+    }
+  }
+
+  function syncResources(active) {
+    var queue = resources.slice();
+    var index;
+    for (index = 0; index < queue.length; index += 1) syncResource(queue[index], active);
+  }
+
   function runFrame(now, fromNativeFrame) {
     var queue;
     var index;
@@ -315,9 +425,10 @@ export function createPerformanceController(options) {
 
   function refreshState(shouldNotify) {
     var reducedMotion = !!(motionQuery && motionQuery.matches);
-    var detected = detectProfile(config, reducedMotion, telegramClass, memory, cores);
+    var detected = detectProfile(config, reducedMotion, telegramClass, memory, cores, modeOverride);
     var visible = documentVisible();
     var previous = JSON.stringify(state);
+    var wasActive = state.active;
     state = {
       profile: detected.profile,
       reason: detected.reason,
@@ -336,13 +447,17 @@ export function createPerformanceController(options) {
     if (!state.active) {
       cancelFrame();
       resetTaskClocks();
+      cancelActiveTaskTimer();
+      resetActiveTaskClocks();
     } else {
       if (wakeTimer) {
         window.clearTimeout(wakeTimer);
         wakeTimer = 0;
       }
       scheduleFrame();
+      scheduleActiveTasks();
     }
+    if (wasActive !== state.active) syncResources(state.active);
     if (shouldNotify !== false && JSON.stringify(state) !== previous) notify();
   }
 
@@ -388,6 +503,7 @@ export function createPerformanceController(options) {
     if (destroyed) return;
     destroyed = true;
     cancelFrame();
+    cancelActiveTaskTimer();
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     document.removeEventListener('freeze', handlePageHide);
     document.removeEventListener('resume', handlePageShow);
@@ -413,11 +529,19 @@ export function createPerformanceController(options) {
     if (Object.freeze) Object.freeze(frameState);
     applyRootState();
     notify();
+    syncResources(false);
     for (index = 0; index < tasks.length; index += 1) {
       tasks[index].running = false;
       tasks[index].destroyed = true;
     }
     tasks = [];
+    for (index = 0; index < activeTasks.length; index += 1) {
+      activeTasks[index].running = false;
+      activeTasks[index].destroyed = true;
+    }
+    for (index = 0; index < resources.length; index += 1) resources[index].destroyed = true;
+    activeTasks = [];
+    resources = [];
     listeners = [];
   }
 
@@ -436,6 +560,13 @@ export function createPerformanceController(options) {
     var next = active !== false;
     if (next === telegramActive) return snapshot();
     telegramActive = next;
+    refreshState(true);
+    return snapshot();
+  }
+
+  function setMode(mode) {
+    if (destroyed) return snapshot();
+    modeOverride = normalizedMode(mode);
     refreshState(true);
     return snapshot();
   }
@@ -496,6 +627,81 @@ export function createPerformanceController(options) {
     };
   }
 
+  function createActiveTask(callback, taskOptions) {
+    if (destroyed) throw new Error('Performance controller is destroyed');
+    if (!isFunction(callback)) throw new TypeError('createActiveTask requires a callback');
+    var settings = taskOptions || {};
+    var task = {
+      callback: callback,
+      interval: Math.max(minimumActiveTaskInterval(), finiteNumber(settings.interval, 30000)),
+      runImmediately: settings.runImmediately === true,
+      nextTime: -1,
+      running: false,
+      busy: false,
+      destroyed: false
+    };
+    activeTasks.push(task);
+    return {
+      start: function () {
+        if (destroyed || task.destroyed) throw new Error('Active task is destroyed');
+        task.running = true;
+        task.nextTime = -1;
+        cancelActiveTaskTimer();
+        scheduleActiveTasks();
+        return this;
+      },
+      stop: function () {
+        if (task.destroyed) return this;
+        task.running = false;
+        task.nextTime = -1;
+        cancelActiveTaskTimer();
+        scheduleActiveTasks();
+        return this;
+      },
+      setInterval: function (interval) {
+        if (destroyed || task.destroyed) throw new Error('Active task is destroyed');
+        task.interval = Math.max(minimumActiveTaskInterval(), finiteNumber(interval, task.interval));
+        task.nextTime = -1;
+        cancelActiveTaskTimer();
+        scheduleActiveTasks();
+        return this;
+      },
+      isRunning: function () { return !task.destroyed && task.running; },
+      destroy: function () {
+        if (task.destroyed) return;
+        var index = activeTasks.indexOf(task);
+        task.running = false;
+        task.destroyed = true;
+        if (index >= 0) activeTasks.splice(index, 1);
+        cancelActiveTaskTimer();
+        scheduleActiveTasks();
+      }
+    };
+  }
+
+  function registerActivityResource(resource) {
+    if (destroyed) throw new Error('Performance controller is destroyed');
+    var target = resource || {};
+    if (!isFunction(target.pause) && !isFunction(target.resume)) {
+      throw new TypeError('registerActivityResource requires pause and/or resume');
+    }
+    var entry = {
+      pause: isFunction(target.pause) ? target.pause : null,
+      resume: isFunction(target.resume) ? target.resume : null,
+      active: !state.active,
+      destroyed: false
+    };
+    resources.push(entry);
+    syncResource(entry, !!state.active);
+    return function () {
+      if (entry.destroyed) return;
+      if (entry.active) syncResource(entry, false);
+      entry.destroyed = true;
+      var index = resources.indexOf(entry);
+      if (index >= 0) resources.splice(index, 1);
+    };
+  }
+
   function yieldToMain() {
     var scheduler = window.scheduler;
     if (scheduler && isFunction(scheduler.yield)) {
@@ -516,7 +722,10 @@ export function createPerformanceController(options) {
     subscribe: subscribe,
     getState: snapshot,
     setTelegramActive: setTelegramActive,
+    setMode: setMode,
     createFrameLoop: createFrameLoop,
+    createActiveTask: createActiveTask,
+    registerActivityResource: registerActivityResource,
     yieldToMain: yieldToMain
   };
 }

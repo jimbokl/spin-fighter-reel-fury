@@ -51,6 +51,9 @@ npm run verify
 - измеряет native refresh первыми двумя rAF и переходит на один paced timer, если target ниже 90/120 Hz дисплея;
 - объединяет частые viewport/resize события в один пересчёт на кадр;
 - прекращает собственные кадры при Telegram `deactivated`, `document.hidden`, `pagehide` и `freeze`;
+- объединяет polling/periodic work в один lifecycle-aware timer через `createActiveTask()`;
+- синхронно ставит на паузу audio/video/socket/worker/sensors через `registerActivityResource()`;
+- позволяет включить пользовательский battery saver через `setMode('low')` без перезагрузки;
 - предоставляет `yieldToMain()` с `scheduler.yield()` и fallback для старых WebView.
 
 Официальный versioned Telegram bridge подключён в `<head>` раньше application module, но с `defer`: медленный Telegram CDN не блокирует разбор и показ HTML-shell. Readiness promise ждёт `load/error` не дольше 2.5 секунды и затем fail-open; если SDK догрузится позже, отдельный load-сигнал автоматически переподключит bridge. После готовности essential HTML bridge сразу вызывает `Telegram.WebApp.ready()`; картинки, аналитика и продуктовые API этот вызов не задерживают.
@@ -78,10 +81,11 @@ loop.destroy();
 performanceMode: 'auto', // auto | low | balanced | high
 lowPowerFps: 30,
 balancedFps: 60,
-highPerformanceFps: 60
+highPerformanceFps: 60,
+minimumActiveTaskIntervalMs: 1000
 ```
 
-Лимиты сборки находятся в `performance-budget.json`. Начальные значения: JavaScript 250 KB, CSS 125 KB, одна картинка 450 KB, все картинки 1.8 MB, весь runtime без source maps 3 MB. Они относятся к локальным файлам `dist`; удалённые CDN-ассеты проверяйте отдельно. Меняйте лимиты осознанно: проверка должна падать при случайном попадании тяжёлого ассета, а не молча пропускать регрессию.
+Лимиты сборки находятся в `performance-budget.json`. Начальные значения: JavaScript 250 KB, CSS 125 KB, одна картинка 450 KB, все картинки 1.8 MB, font 180 KB, audio 750 KB, video 2.5 MB, WASM 500 KB, весь runtime без source maps 3 MB. Они относятся к локальным файлам `dist`; удалённые CDN-ассеты проверяйте отдельно. Меняйте лимиты осознанно: проверка должна падать при случайном попадании тяжёлого ассета, а не молча пропускать регрессию.
 
 30 FPS для `LOW`, hardware thresholds, запрет `setInterval` в starter и конкретные bundle budgets — политика этого harness, а не численные требования Telegram. Официальные рекомендации дают сигналы адаптации и советуют плавный интерфейс; выбранные здесь консервативные defaults уменьшают нагрев игры и могут быть ужесточены под продукт.
 
@@ -97,7 +101,7 @@ highPerformanceFps: 60
 
 Перед релизом прогоните игру 5–10 минут на реальном Android в Telegram: отдельно low/balanced profile, нагрев, заряд, keyboard/viewport, сворачивание на 30 секунд и возврат. В background не должно оставаться собственных animation frames, media или polling.
 
-Официальная основа этих guards: [Telegram design и Android performance class](https://core.telegram.org/bots/webapps#design-guidelines), [Telegram lifecycle events](https://core.telegram.org/bots/webapps#events-available-for-mini-apps), [MDN Page Visibility](https://developer.mozilla.org/en-US/docs/Web/API/Document/visibilitychange_event), [MDN requestAnimationFrame](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame), [web.dev animations](https://web.dev/articles/animations-guide), [web.dev long tasks](https://web.dev/articles/optimize-long-tasks) и [web.dev image loading](https://web.dev/articles/browser-level-image-lazy-loading).
+Официальная основа этих guards: [Telegram design и Android performance class](https://core.telegram.org/bots/webapps#design-guidelines), [Telegram lifecycle events](https://core.telegram.org/bots/webapps#events-available-for-mini-apps), [MDN Page Visibility](https://developer.mozilla.org/en-US/docs/Web/API/Document/visibilitychange_event), [MDN requestAnimationFrame](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame), [WebKit power usage](https://webkit.org/blog/8970/how-web-content-can-affect-power-usage/), [web.dev animations](https://web.dev/articles/animations-guide), [web.dev long tasks](https://web.dev/articles/optimize-long-tasks) и [web.dev image loading](https://web.dev/articles/browser-level-image-lazy-loading).
 
 ## BotFather
 
