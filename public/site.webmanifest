@@ -1,7 +1,7 @@
 {
   "name": "Spin Fighter: Reel Fury",
   "short_name": "Spin Fighter",
-  "description": "Неоновый файтинг, где каждый удар решают боевые барабаны.",
+  "description": "Неоновый reel-fighting с шестью врагами, умным ИИ, лутом и бесконечной прогрессией.",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
