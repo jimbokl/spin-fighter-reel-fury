@@ -113,6 +113,34 @@ body::after {
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
+/* Telegram WebView чаще ограничен GPU, а не вычислениями. В компактном окне
+   сохраняем арт-дирекшн, но убираем непрерывные compositor-эффекты. */
+html.effects-lite body::before {
+  inset:0; filter:none; animation:none; transform:none; opacity:.92;
+}
+html.effects-lite body::after { display:none; }
+html.effects-lite .fighter-panel,
+html.effects-lite .phase-label,
+html.effects-lite #comboBanner,
+html.effects-lite .event-entry,
+html.effects-lite .result-overlay,
+html.effects-lite .intro-overlay,
+html.effects-lite .guide-overlay {
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+html.effects-lite .arena::before,
+html.effects-lite .bar-fill::after,
+html.effects-lite .title-text,
+html.effects-lite .collision-line,
+html.effects-lite .btn-spin:not(:disabled),
+html.effects-lite .btn-resolve:not(:disabled),
+html.effects-lite .btn-ultimate.active,
+html.effects-lite .intro-logo,
+html.effects-lite .intro-chip {
+  animation:none;
+}
+
 /* ── Корпус автомата ───────────────────────────────── */
 #stage {
   position:relative; z-index:1; width:100%; height:100%;
@@ -168,7 +196,7 @@ body::after {
 #hitFlash.gold { background:radial-gradient(ellipse at center, rgba(232,193,99,.45), transparent 68%); }
 
 /* Слой частиц */
-#fxCanvas { position:absolute; inset:0; z-index:52; pointer-events:none; }
+#fxCanvas { position:absolute; inset:0; width:100%; height:100%; z-index:52; pointer-events:none; }
 
 /* ═══ ШАПКА ═══════════════════════════════════════════ */
 .header {
@@ -593,6 +621,30 @@ body::after {
 }
 .btn-resolve:not(:disabled) { animation: resolveBeat 1.7s ease-in-out infinite; }
 @keyframes resolveBeat { 0%,100%{box-shadow:0 0 0 rgba(69,209,98,0)} 50%{box-shadow:0 0 20px rgba(69,209,98,.3)} }
+.primary-actions { margin-left:auto; display:flex; align-items:center; gap:7px; }
+.primary-actions .btn-spin,
+.primary-actions .btn-resolve {
+  margin-left:0; min-width:132px; padding:8px 22px;
+  font-size:.82rem; font-weight:900; letter-spacing:.1em;
+}
+.auto-spin-toggle {
+  position:relative; display:inline-flex; align-items:center; gap:6px; min-height:38px;
+  color:var(--text-dim); cursor:pointer; font-size:.58rem; font-weight:800;
+  letter-spacing:.06em; text-transform:uppercase; white-space:nowrap;
+}
+.auto-spin-toggle input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+.auto-spin-box {
+  width:20px; height:20px; display:grid; place-items:center; border-radius:6px;
+  color:transparent; border:1px solid rgba(232,193,99,.28);
+  background:rgba(255,255,255,.04); transition:.18s ease;
+}
+.auto-spin-toggle input:checked + .auto-spin-box {
+  color:#211503; border-color:var(--gold);
+  background:linear-gradient(145deg,#ffe9a8,var(--gold-mid));
+  box-shadow:0 0 14px rgba(232,193,99,.28);
+}
+.auto-spin-toggle input:focus-visible + .auto-spin-box { outline:2px solid var(--neon-blue); outline-offset:2px; }
+.auto-spin-toggle:hover { color:var(--gold); }
 .btn-icon { padding:6px 9px; font-size:.8rem; line-height:1; min-width:34px; }
 .btn-ultimate {
   border-color:rgba(189,92,245,.38); color:#dca8ff;
@@ -1004,10 +1056,12 @@ body::after {
   .btn-icon, .btn-nudge { width:34px; min-width:34px; padding:3px; }
   .btn-ultimate { min-width:48px; padding:3px 5px; }
   .btn-spin { min-width:70px; padding:5px 8px; margin-left:0; }
-  .btn[data-action="hold"], .btn-resolve { min-width:36px; width:36px; padding:0; font-size:0; }
-  .btn[data-action="hold"]::after, .btn-resolve::after { position:static; display:block; transform:none; background:none; border:0; box-shadow:none; padding:0; }
+  .btn[data-action="hold"] { min-width:36px; width:36px; padding:0; font-size:0; }
+  .btn[data-action="hold"]::after { position:static; display:block; transform:none; background:none; border:0; box-shadow:none; padding:0; }
   .btn[data-action="hold"]::after { content:'⏸'; font-size:.76rem; }
-  .btn-resolve::after { content:'✅'; font-size:.76rem; }
+  .primary-actions { margin-left:auto; gap:5px; }
+  .primary-actions .btn-spin, .primary-actions .btn-resolve { min-width:78px; padding:5px 8px; }
+  .auto-spin-toggle { font-size:0; gap:0; }
   .reel { width:68px; --cell:23px; }
   .reel-container { gap:4px; }
   .phase-label { top:4px; font-size:.56rem; padding:3px 9px; letter-spacing:.09em; }
@@ -1150,7 +1204,14 @@ body::after {
       <button class="btn btn-icon" id="soundBtn" aria-label="Выключить звук" aria-pressed="true" data-tip="Звук вкл/выкл">🔊</button>
       <button class="btn btn-icon" id="helpBtn" aria-label="Открыть справочник" data-tip="Приёмы и правила">?</button>
       <button class="btn btn-ultimate" id="ultimateBtn" aria-label="Активировать ультимейт" aria-pressed="false" data-tip="При полном заряде удваивает урон следующего столкновения">⚡ ULT</button>
-      <button class="btn btn-spin" id="spinBtn" aria-label="Запустить барабаны" data-tip="Пробел — запустить барабаны">▶ SPIN</button>
+      <div class="primary-actions">
+        <label class="auto-spin-toggle" data-tip="Автоматически крутит и разрешает следующий раунд">
+          <input type="checkbox" id="autoSpinToggle" aria-label="Автоспин">
+          <span class="auto-spin-box" aria-hidden="true">✓</span>
+          <span>Автоспин</span>
+        </label>
+        <button class="btn btn-spin" id="spinBtn" aria-label="Запустить барабаны" data-tip="Пробел — запустить барабаны">▶ SPIN</button>
+      </div>
     </div>
     <div class="control-row">
       <span class="control-label">Барабан</span>
@@ -1162,7 +1223,6 @@ body::after {
       <button class="btn btn-icon" data-action="nudgeDown" aria-label="Сдвинуть выбранный барабан вниз" data-tip="Нудж вниз · 2 Фокуса">▼</button>
       <button class="btn" data-action="hold" aria-label="Удержать выбранный барабан" aria-pressed="false" data-tip="Удержать барабан на след. спин · 1 Фокус">⏸ Холд</button>
       <span class="hint-chip" id="focusCostLabel">Кликни на барабан</span>
-      <button class="btn btn-resolve" id="resolveBtn" aria-label="Разрешить столкновение" data-tip="Enter — разрешить столкновение">✅ Разрешить</button>
     </div>
   </div>
 
@@ -1300,6 +1360,13 @@ body::after {
 'use strict';
 
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const COMPACT_VIEW = window.matchMedia('(max-width: 680px)').matches;
+const LOW_POWER_DEVICE = Boolean(
+  (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
+  (navigator.deviceMemory && navigator.deviceMemory <= 4)
+);
+const LITE_EFFECTS = REDUCED || COMPACT_VIEW || LOW_POWER_DEVICE;
+if (LITE_EFFECTS) document.documentElement.classList.add('effects-lite');
 const CONFIG = window.SPIN_FIGHTER_CONFIG || {};
 const TELEMETRY_KEY = 'spin-fighter:telemetry:v1';
 const ATTRIBUTION_KEY = 'spin-fighter:attribution:v1';
@@ -1791,24 +1858,33 @@ const Sfx = {
 //  ЧАСТИЦЫ — canvas-слой
 // ═══════════════════════════════════════════════════════
 const Fx = {
-  canvas:null, ctx:null, parts:[], dust:[], running:false, w:0, h:0,
+  canvas:null, ctx:null, parts:[], dust:[], running:false, w:0, h:0, lastFrame:0,
   init(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.running = false;
+      else this.ensureRunning();
+    });
     // Фоновая пыль-искры
-    for (let i = 0; i < (REDUCED ? 0 : 26); i++) this.dust.push(this.makeDust());
-    this.running = true;
-    requestAnimationFrame(() => this.loop());
+    for (let i = 0; i < (LITE_EFFECTS ? 0 : 26); i++) this.dust.push(this.makeDust());
+    this.ensureRunning();
   },
   resize() {
     const r = this.canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = LITE_EFFECTS ? .75 : Math.min(window.devicePixelRatio || 1, 2);
     this.w = r.width; this.h = r.height;
     this.canvas.width = r.width * dpr;
     this.canvas.height = r.height * dpr;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  },
+  ensureRunning() {
+    if (this.running || document.hidden || (!this.dust.length && !this.parts.length)) return;
+    this.running = true;
+    this.lastFrame = 0;
+    requestAnimationFrame((now) => this.loop(now));
   },
   makeDust() {
     return {
@@ -1821,7 +1897,7 @@ const Fx = {
   },
   burst(x, y, opts = {}) {
     if (REDUCED) return;
-    const n = opts.count || 22;
+    const n = Math.max(6, Math.round((opts.count || 22) * (LITE_EFFECTS ? .55 : 1)));
     const color = opts.color || '255,190,90';
     const spd = opts.speed || 4;
     for (let i = 0; i < n; i++) {
@@ -1835,14 +1911,17 @@ const Fx = {
         streak: !!opts.streak
       });
     }
+    this.ensureRunning();
   },
   ring(x, y, color='255,220,150') {
     if (REDUCED) return;
     this.parts.push({ ring:true, x, y, r:6, life:1, decay:0.035, color });
+    this.ensureRunning();
   },
   confetti() {
     if (REDUCED) return;
-    for (let i = 0; i < 90; i++) {
+    const count = LITE_EFFECTS ? 42 : 90;
+    for (let i = 0; i < count; i++) {
       const cols = ['232,193,99','255,240,200','189,92,245','51,220,234','255,120,90'];
       this.parts.push({
         x: Math.random()*this.w, y: -20 - Math.random()*this.h*0.5,
@@ -1852,16 +1931,23 @@ const Fx = {
         rot: Math.random()*Math.PI, vr:(Math.random()-.5)*.24
       });
     }
+    this.ensureRunning();
   },
-  loop() {
+  loop(now) {
     if (!this.running) return;
+    if (LITE_EFFECTS && this.lastFrame && now - this.lastFrame < 30) {
+      requestAnimationFrame((nextNow) => this.loop(nextNow));
+      return;
+    }
+    const frameScale = LITE_EFFECTS ? 2 : 1;
+    this.lastFrame = now;
     const c = this.ctx;
     c.clearRect(0, 0, this.w, this.h);
 
     // пыль
     c.globalCompositeOperation = 'lighter';
     for (const d of this.dust) {
-      d.x += d.vx; d.y += d.vy; d.ph += 0.02;
+      d.x += d.vx * frameScale; d.y += d.vy * frameScale; d.ph += 0.02 * frameScale;
       if (d.y < -6) { d.y = this.h + 6; d.x = Math.random()*this.w; }
       if (d.x < -6) d.x = this.w + 6; if (d.x > this.w+6) d.x = -6;
       const a = d.a * (0.55 + 0.45*Math.sin(d.ph));
@@ -1872,19 +1958,19 @@ const Fx = {
     // частицы
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const p = this.parts[i];
-      p.life -= p.decay;
+      p.life -= p.decay * frameScale;
       if (p.life <= 0) { this.parts.splice(i, 1); continue; }
       if (p.ring) {
-        p.r += 7 * p.life + 1.5;
+        p.r += (7 * p.life + 1.5) * frameScale;
         c.strokeStyle = `rgba(${p.color},${p.life*0.75})`;
         c.lineWidth = Math.max(0.4, 2.6*p.life);
         c.beginPath(); c.arc(p.x, p.y, p.r, 0, 6.283); c.stroke();
         continue;
       }
-      p.vy += p.grav; p.x += p.vx; p.y += p.vy;
-      p.vx *= 0.985; p.vy *= 0.985;
+      p.vy += p.grav * frameScale; p.x += p.vx * frameScale; p.y += p.vy * frameScale;
+      p.vx *= Math.pow(0.985, frameScale); p.vy *= Math.pow(0.985, frameScale);
       if (p.rect) {
-        p.rot += p.vr;
+        p.rot += p.vr * frameScale;
         c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
         c.fillStyle = `rgba(${p.color},${p.life})`;
         c.fillRect(-p.r, -p.r*0.55, p.r*2, p.r*1.1);
@@ -1899,7 +1985,11 @@ const Fx = {
       }
     }
     c.globalCompositeOperation = 'source-over';
-    requestAnimationFrame(() => this.loop());
+    if (!document.hidden && (this.dust.length || this.parts.length)) {
+      requestAnimationFrame((nextNow) => this.loop(nextNow));
+    } else {
+      this.running = false;
+    }
   }
 };
 
@@ -1919,9 +2009,10 @@ class ReelView {
     this.build();
   }
   build() {
-    // Рендерим ленту трижды, чтобы бесшовно зациклить прокрутку
+    // Двух копий достаточно: viewport короче одной ленты, а transform всегда
+    // сворачивается между -base и 0. Это убирает 72 картинки из мобильного DOM.
     let html = '';
-    for (let rep = 0; rep < 3; rep++) {
+    for (let rep = 0; rep < 2; rep++) {
       for (let i = 0; i < this.len; i++) {
         const s = SYMBOLS[this.strip[i]];
         html += s
@@ -1945,7 +2036,11 @@ class ReelView {
     // Сворачиваем в диапазон (-base, 0] — там средняя копия перекрывает всё окно
     const wrapped = (((raw % base) + base) % base) - base;
     this.stripEl.style.transform = `translate3d(0, ${wrapped.toFixed(2)}px, 0)`;
-    this.stripEl.style.filter = blur > 0.5 ? `blur(${Math.min(7, blur).toFixed(1)}px)` : '';
+    if (!LITE_EFFECTS) {
+      this.stripEl.style.filter = blur > 0.5 ? `blur(${Math.min(7, blur).toFixed(1)}px)` : '';
+    } else if (this.stripEl.style.filter) {
+      this.stripEl.style.filter = '';
+    }
   }
   spinTo(targetIdx, duration, onTick, onDone) {
     if (REDUCED) {
@@ -2034,8 +2129,8 @@ class Game {
       combo: document.getElementById('comboBanner'),
       lever: document.getElementById('lever'),
       spinBtn: document.getElementById('spinBtn'),
+      autoSpinToggle: document.getElementById('autoSpinToggle'),
       ultimateBtn: document.getElementById('ultimateBtn'),
-      resolveBtn: document.getElementById('resolveBtn'),
       feed: document.getElementById('eventFeed'),
       playerPanel: document.getElementById('playerPanel'),
       enemyPanel: document.getElementById('enemyPanel'),
@@ -2047,10 +2142,12 @@ class Game {
     };
     this.rng = createGameRng();
     this.advancing = false;
+    this.autoSpin = false;
+    this.autoSpinTimer = null;
     this.profile = this.loadProfile();
+    this.guideBuilt = false;
     this.startNewRun();
     this.buildReels();
-    this.buildGuide();
     this.configureDemoOffer();
     this.bindUI();
     this.render();
@@ -2101,6 +2198,10 @@ class Game {
   openGuide(source) {
     const overlay = document.getElementById('guideOverlay');
     if (!overlay) return;
+    if (!this.guideBuilt) {
+      this.buildGuide();
+      this.guideBuilt = true;
+    }
     this.guideReturnFocus = document.activeElement;
     overlay.classList.add('show');
     overlay.setAttribute('aria-hidden', 'false');
@@ -2344,6 +2445,8 @@ class Game {
   // ─── СПИН ─────────────────────────────────────────
   doSpin() {
     if (this.spinning || this.gameOver || this.phase !== 'prepare') return;
+    clearTimeout(this.autoSpinTimer);
+    this.autoSpinTimer = null;
     Sfx.resume(); Sfx.lever();
     TelegramBridge.impact('medium');
     const runToken = this.runToken;
@@ -2395,6 +2498,7 @@ class Game {
           Fx.burst(rect.x, rect.y, { count:14, color:'232,193,99', speed:2.6, lift:1, size:2 });
         });
       }
+      this.scheduleAutoAction(560);
     };
     const markDone = () => { if (++doneCount === 6) finishAll(); };
 
@@ -2506,6 +2610,8 @@ class Game {
   // ─── РАЗРЕШЕНИЕ ───────────────────────────────────
   resolve() {
     if (this.gameOver || this.phase !== 'correction') return;
+    clearTimeout(this.autoSpinTimer);
+    this.autoSpinTimer = null;
     const runToken = this.runToken;
     this.phase = 'resolve';
     this.selectedReel = null;
@@ -2658,6 +2764,35 @@ class Game {
     setTimeout(() => this.el.round.classList.remove('bump'), 560);
     this.render();
     this.addEvent('system', `⏳ Раунд ${this.round}`);
+    this.scheduleAutoAction(620);
+  }
+
+  primaryAction() {
+    if (this.phase === 'correction') this.resolve();
+    else this.doSpin();
+  }
+
+  setAutoSpin(enabled) {
+    this.autoSpin = Boolean(enabled);
+    clearTimeout(this.autoSpinTimer);
+    this.autoSpinTimer = null;
+    if (this.el.autoSpinToggle) this.el.autoSpinToggle.checked = this.autoSpin;
+    Telemetry.track('auto_spin_toggle', { enabled:this.autoSpin, stage:this.run.stage, round:this.round });
+    TelegramBridge.selection();
+    if (this.autoSpin) this.scheduleAutoAction(320);
+  }
+
+  scheduleAutoAction(delay) {
+    clearTimeout(this.autoSpinTimer);
+    this.autoSpinTimer = null;
+    if (!this.autoSpin || this.gameOver) return;
+    const runToken = this.runToken;
+    this.autoSpinTimer = setTimeout(() => {
+      this.autoSpinTimer = null;
+      if (!this.autoSpin || this.gameOver || runToken !== this.runToken) return;
+      if (this.phase === 'prepare') this.doSpin();
+      else if (this.phase === 'correction') this.resolve();
+    }, Math.max(0, Number(delay) || 0));
   }
 
   getActiveLine(visible) { return [visible[0].center, visible[1].center, visible[2].center]; }
@@ -3134,6 +3269,10 @@ class Game {
   endGame() {
     if (this.gameOver) return;
     const runToken = this.runToken;
+    this.autoSpin = false;
+    clearTimeout(this.autoSpinTimer);
+    this.autoSpinTimer = null;
+    if (this.el.autoSpinToggle) this.el.autoSpinToggle.checked = false;
     this.gameOver = true;
     this.phase = 'result';
     const draw = this.enemy.hp <= 0 && this.player.hp <= 0;
@@ -3551,12 +3690,20 @@ class Game {
     else if (this.holds[sel]) chip.innerHTML = `Барабан <b>${sel+1}</b> · удержан`;
     else chip.innerHTML = `Барабан <b>${sel+1}</b> · нудж <b>${nudgeCost}⬦</b> / холд <b>1⬦</b>`;
 
-    // Спин и разрешение
+    // Одна основная кнопка: SPIN превращается в «Разрешить» на том же месте.
     const canSpin = this.phase === 'prepare' && !this.gameOver && !this.spinning;
-    this.el.spinBtn.disabled = !canSpin;
-    this.el.spinBtn.textContent = this.spinning ? '● КРУТИТСЯ' : '▶ SPIN';
+    const resolveMode = this.phase === 'correction';
+    this.el.spinBtn.disabled = !(canSpin || isCorr);
+    this.el.spinBtn.classList.toggle('btn-spin', !resolveMode);
+    this.el.spinBtn.classList.toggle('btn-resolve', resolveMode);
+    if (this.spinning) this.el.spinBtn.textContent = '● КРУТИТСЯ';
+    else if (resolveMode) this.el.spinBtn.textContent = '✅ РАЗРЕШИТЬ';
+    else if (this.phase === 'resolve') this.el.spinBtn.textContent = '⚔ БОЙ';
+    else this.el.spinBtn.textContent = '▶ SPIN';
+    this.el.spinBtn.setAttribute('aria-label', resolveMode ? 'Разрешить столкновение' : 'Запустить барабаны');
+    this.el.spinBtn.setAttribute('data-tip', resolveMode ? 'Enter — разрешить столкновение' : 'Пробел — запустить барабаны');
     this.el.lever.classList.toggle('disabled', !canSpin);
-    this.el.resolveBtn.disabled = !isCorr;
+    if (this.el.autoSpinToggle) this.el.autoSpinToggle.checked = this.autoSpin;
 
     const ultimateReady = this.player.ultimate >= this.player.maxUltimate;
     this.el.ultimateBtn.disabled = this.gameOver || this.spinning || this.phase === 'resolve' || (!ultimateReady && !this.ultimateActive);
@@ -3621,6 +3768,10 @@ class Game {
     }
 
     this.runToken++;
+    this.autoSpin = false;
+    clearTimeout(this.autoSpinTimer);
+    this.autoSpinTimer = null;
+    if (this.el.autoSpinToggle) this.el.autoSpinToggle.checked = false;
     [...this.pViews, ...this.eViews].forEach(view => {
       cancelAnimationFrame(view.raf);
       view.spinning = false;
@@ -3638,10 +3789,10 @@ class Game {
 
   // ─── ПРИВЯЗКИ ─────────────────────────────────────
   bindUI() {
-    this.el.spinBtn.addEventListener('click', () => this.doSpin());
+    this.el.spinBtn.addEventListener('click', () => this.primaryAction());
     this.el.lever.addEventListener('click', () => this.doSpin());
     this.el.ultimateBtn.addEventListener('click', () => this.activateUltimate());
-    this.el.resolveBtn.addEventListener('click', () => this.resolve());
+    this.el.autoSpinToggle.addEventListener('change', () => this.setAutoSpin(this.el.autoSpinToggle.checked));
 
     document.querySelectorAll('.btn-stance').forEach(b =>
       b.addEventListener('click', () => this.setStance(b.dataset.stance)));
@@ -3700,7 +3851,7 @@ class Game {
         e.preventDefault(); document.getElementById('restartBtn').click(); return;
       }
       switch (e.code) {
-        case 'Space':      e.preventDefault(); this.doSpin(); break;
+        case 'Space':      e.preventDefault(); this.primaryAction(); break;
         case 'Enter':      e.preventDefault(); this.resolve(); break;
         case 'Digit1': case 'Numpad1': this.selectedReel = this.selectedReel === 0 ? null : 0; Sfx.click(); this.render(); break;
         case 'Digit2': case 'Numpad2': this.selectedReel = this.selectedReel === 1 ? null : 1; Sfx.click(); this.render(); break;
@@ -3720,7 +3871,7 @@ class Game {
 
 // Небольшой read-only контракт для smoke-тестов и проверки баланса.
 window.__SPIN_FIGHTER_V2__ = {
-  version:'2.1.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
+  version:'2.1.1', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
   enemies:ENEMY_ROSTER, loot:LOOT_ITEMS, rarities:RARITIES
 };
 
