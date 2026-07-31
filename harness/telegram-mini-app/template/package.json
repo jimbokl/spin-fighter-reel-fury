@@ -8,8 +8,10 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "verify:source": "node scripts/verify-source.mjs",
+    "verify:performance": "node scripts/test-performance.mjs",
+    "verify:bridge": "node scripts/test-bridge.mjs",
     "verify:dist": "node scripts/verify-dist.mjs",
-    "verify": "npm run verify:source && npm run build && npm run verify:dist"
+    "verify": "npm run verify:source && npm run verify:performance && npm run verify:bridge && npm run build && npm run verify:dist"
   },
   "devDependencies": {
     "vite": "^8.2.0"

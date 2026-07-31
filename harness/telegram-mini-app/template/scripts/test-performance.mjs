@@ -1,0 +1,225 @@
+import assert from 'node:assert/strict';
+
+function eventTarget(initial = {}) {
+  const listeners = new Map();
+  return Object.assign(initial, {
+    addEventListener(name, listener) {
+      const queue = listeners.get(name) || [];
+      queue.push(listener);
+      listeners.set(name, queue);
+    },
+    removeEventListener(name, listener) {
+      const queue = listeners.get(name) || [];
+      listeners.set(name, queue.filter(candidate => candidate !== listener));
+    },
+    dispatch(name) {
+      for (const listener of (listeners.get(name) || []).slice()) listener({ type: name });
+    },
+    listenerCount(name) {
+      return (listeners.get(name) || []).length;
+    }
+  });
+}
+
+let nextTicket = 1;
+let monotonicTime = 0;
+const frames = new Map();
+const timers = new Map();
+const rootAttributes = new Map();
+const fakeDocument = eventTarget({
+  hidden: false,
+  visibilityState: 'visible',
+  documentElement: {
+    setAttribute(name, value) { rootAttributes.set(name, value); }
+  }
+});
+const motionPreference = eventTarget({ matches: false });
+const fakeWindow = eventTarget({
+  requestAnimationFrame(callback) {
+    const id = nextTicket++;
+    frames.set(id, callback);
+    return id;
+  },
+  cancelAnimationFrame(id) {
+    frames.delete(id);
+  },
+  setTimeout(callback, delay) {
+    const id = nextTicket++;
+    timers.set(id, { callback, delay: Number(delay) || 0 });
+    return id;
+  },
+  clearTimeout(id) {
+    timers.delete(id);
+  },
+  matchMedia() { return motionPreference; },
+  performance: { now() { return monotonicTime; } },
+  console
+});
+
+globalThis.window = fakeWindow;
+globalThis.document = fakeDocument;
+Object.defineProperty(globalThis, 'navigator', {
+  configurable: true,
+  value: {
+    userAgent: 'Telegram-Android/12.0 (Example Phone; Android 16; SDK 36; LOW)',
+    deviceMemory: 8,
+    hardwareConcurrency: 8
+  }
+});
+
+const { createFrameScheduler, createPerformanceController } = await import('../src/performance.js');
+
+function flushFrame(timestamp = 16.7) {
+  assert.equal(frames.size, 1, 'Expected exactly one queued animation frame');
+  const [id, callback] = frames.entries().next().value;
+  frames.delete(id);
+  callback(timestamp);
+}
+
+let calls = 0;
+const scheduler = createFrameScheduler(() => { calls += 1; });
+for (let index = 0; index < 100; index += 1) scheduler.schedule();
+assert.equal(frames.size, 1, 'An event storm must coalesce into one animation frame');
+flushFrame();
+assert.equal(calls, 1, 'A coalesced event storm must invoke its callback once');
+
+fakeDocument.hidden = true;
+fakeDocument.visibilityState = 'hidden';
+fakeDocument.dispatch('visibilitychange');
+for (let index = 0; index < 100; index += 1) scheduler.schedule();
+assert.equal(frames.size, 0, 'A hidden page must not queue app animation frames');
+assert.equal(calls, 1, 'A hidden page must not execute app frame callbacks');
+
+fakeDocument.hidden = false;
+fakeDocument.visibilityState = 'visible';
+fakeDocument.dispatch('visibilitychange');
+flushFrame(100);
+assert.equal(calls, 2, 'Visibility restore must flush the latest pending state once');
+
+scheduler.schedule();
+assert.equal(frames.size, 1);
+scheduler.destroy();
+assert.equal(frames.size, 0, 'Destroy must cancel a queued animation frame');
+assert.equal(fakeDocument.listenerCount('visibilitychange'), 0, 'Destroy must remove visibility listeners');
+assert.equal(fakeWindow.listenerCount('pagehide'), 0, 'Destroy must remove pagehide listeners');
+assert.equal(fakeWindow.listenerCount('pageshow'), 0, 'Destroy must remove pageshow listeners');
+scheduler.schedule();
+assert.equal(frames.size, 0, 'A destroyed scheduler must stay inert');
+
+let visualFrames = 0;
+let visualFrameState = null;
+const controller = createPerformanceController({
+  performanceMode: 'auto',
+  lowPowerFps: 120,
+  balancedFps: 60,
+  highPerformanceFps: 60
+});
+const detected = controller.init();
+assert.equal(detected.telegramPerformanceClass, 'LOW', 'Telegram Android LOW class must be detected');
+assert.equal(detected.profile, 'low', 'Telegram Android LOW must select the low profile');
+assert.equal(detected.targetFps, 30, 'Low profile must cap callbacks at 30 FPS even after a bad override');
+const visualLoop = controller.createFrameLoop((now, delta, state) => {
+  visualFrames += 1;
+  visualFrameState = state;
+});
+visualLoop.start();
+flushFrame(200);
+assert.equal(visualFrames, 1);
+assert.equal(Object.isFrozen(visualFrameState), true, 'Frame state must be immutable');
+assert.equal(Reflect.set(visualFrameState, 'active', false), false, 'Consumer must not mutate controller state');
+assert.equal(controller.getState().active, true);
+assert.equal(frames.size, 1, 'First native frame must be followed by one refresh-rate probe');
+flushFrame(216.7);
+assert.equal(visualFrames, 1, '120/60 Hz probe must not run the 30 FPS task early');
+assert.equal(frames.size, 0, 'Low profile must not keep a display-rate rAF loop alive');
+assert.equal(timers.size, 1, 'Low profile must sleep until the next due frame');
+const [wakeId, wake] = timers.entries().next().value;
+assert.ok(wake.delay > 5 && wake.delay < 25, `Low-profile wake delay is invalid: ${wake.delay}`);
+timers.delete(wakeId);
+monotonicTime = 234;
+wake.callback();
+assert.equal(visualFrames, 2, 'The paced low-profile loop must resume on its due frame');
+
+fakeWindow.dispatch('pagehide');
+assert.equal(controller.getState().active, false, 'pagehide must pause visual work');
+assert.equal(frames.size, 0);
+assert.equal(timers.size, 0);
+fakeWindow.dispatch('pageshow');
+assert.equal(controller.getState().active, true, 'pageshow must resume visual work');
+flushFrame(270);
+
+fakeDocument.dispatch('freeze');
+assert.equal(controller.getState().active, false, 'freeze must pause visual work');
+assert.equal(frames.size, 0);
+assert.equal(timers.size, 0);
+fakeDocument.dispatch('resume');
+flushFrame(304);
+motionPreference.matches = true;
+motionPreference.dispatch('change');
+assert.equal(controller.getState().reason, 'reduced-motion', 'Reduced motion must force the conservative profile');
+visualLoop.stop();
+assert.equal(frames.size, 0);
+assert.equal(timers.size, 0);
+
+let slowDelta = 0;
+const slowLoop = controller.createFrameLoop((now, delta) => { slowDelta = delta; }, { fps: 1 });
+slowLoop.start();
+flushFrame(1304);
+assert.equal(slowDelta, 1000, 'A 1 FPS loop must receive its full expected delta');
+slowLoop.destroy();
+controller.destroy();
+assert.equal(controller.getState().active, false, 'Destroyed controller must report inactive');
+assert.equal(rootAttributes.get('data-app-active'), 'false', 'Destroyed controller must pause CSS animations');
+assert.throws(() => controller.init(), /terminal/);
+assert.throws(() => visualLoop.start(), /destroyed/);
+
+let balancedFrames = 0;
+const balancedController = createPerformanceController({ performanceMode: 'balanced', balancedFps: 60 });
+balancedController.init();
+const balancedLoop = balancedController.createFrameLoop(() => { balancedFrames += 1; });
+balancedLoop.start();
+flushFrame(2000);
+flushFrame(2008.3);
+assert.equal(balancedFrames, 1, 'A 120 Hz display must not run a 60 FPS task on the probe frame');
+assert.equal(frames.size, 0, '60 FPS target on 120 Hz must not keep an immediate rAF chain');
+assert.equal(timers.size, 1, '60 FPS target on 120 Hz must use one paced wake');
+const [balancedWakeId, balancedWake] = timers.entries().next().value;
+timers.delete(balancedWakeId);
+monotonicTime = 2016.7;
+balancedWake.callback();
+assert.equal(balancedFrames, 2);
+assert.equal(frames.size, 0);
+assert.equal(timers.size, 1, 'Paced 60 FPS must continue with one timer, not display-rate rAF');
+balancedLoop.stop();
+balancedController.destroy();
+
+delete fakeWindow.requestAnimationFrame;
+delete fakeWindow.cancelAnimationFrame;
+const fallbackScheduler = createFrameScheduler(() => { calls += 1; });
+for (let index = 0; index < 100; index += 1) fallbackScheduler.schedule();
+assert.equal(timers.size, 1, 'Old WebViews must receive one timer fallback, not one per event');
+fallbackScheduler.destroy();
+assert.equal(timers.size, 0, 'Destroy must clear the timer fallback');
+
+let fallbackFrames = 0;
+const fallbackController = createPerformanceController({ performanceMode: 'low', lowPowerFps: 30 });
+fallbackController.init();
+const fallbackLoopA = fallbackController.createFrameLoop(() => { fallbackFrames += 1; });
+const fallbackLoopB = fallbackController.createFrameLoop(() => { fallbackFrames += 1; });
+fallbackLoopA.start();
+fallbackLoopB.start();
+assert.equal(timers.size, 1, 'Two old-WebView loops must share one fallback frame ticket');
+const [fallbackFrameId, fallbackFrame] = timers.entries().next().value;
+timers.delete(fallbackFrameId);
+monotonicTime = 100;
+fallbackFrame.callback();
+assert.equal(fallbackFrames, 2);
+fallbackLoopA.stop();
+assert.equal(timers.size, 1, 'Stopping one fallback loop must keep one bounded wake for the other');
+const remainingWake = timers.values().next().value;
+assert.ok(remainingWake.delay > 0 && remainingWake.delay < 1000, `Fallback wake delay is invalid: ${remainingWake.delay}`);
+fallbackLoopB.stop();
+fallbackController.destroy();
+assert.equal(timers.size, 0);
+
+console.log('Performance contract verified: coalescing, lifecycle pause, LOW pacing and fallback are deterministic.');

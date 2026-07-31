@@ -6,6 +6,34 @@
     <meta name="theme-color" content="#090d18">
     <meta name="color-scheme" content="dark light">
     <meta name="description" content="Reusable Telegram Mini App harness for __APP_NAME__">
+    <script>
+      (function (global) {
+        var settled = false;
+        var timer = 0;
+        var resolveReady;
+        global.TelegramSdkReadyPromise = new Promise(function (resolve) { resolveReady = resolve; });
+        global.TelegramSdkSettle = function (status) {
+          if (status === 'loaded') {
+            var event;
+            try {
+              event = new Event('telegram-mini-app:sdk-loaded');
+            } catch (error) {
+              event = document.createEvent('Event');
+              event.initEvent('telegram-mini-app:sdk-loaded', false, false);
+            }
+            global.dispatchEvent(event);
+          }
+          if (!settled) {
+            settled = true;
+            if (timer) global.clearTimeout(timer);
+            resolveReady();
+          }
+        };
+        timer = global.setTimeout(function () { global.TelegramSdkSettle('timeout'); }, 2500);
+      })(window);
+    </script>
+    <script defer src="https://telegram.org/js/telegram-web-app.js?63"
+      onload="window.TelegramSdkSettle('loaded')" onerror="window.TelegramSdkSettle('error')"></script>
     <title>__APP_NAME__</title>
   </head>
   <body>
@@ -27,7 +55,7 @@
           <h1 id="heroTitle">A calm, reliable Telegram starting point.</h1>
           <p class="hero-copy">
             Standard Telegram viewport, safe-area sync, runtime configuration,
-            resilient SDK loading and startapp attribution are already wired.
+            early SDK initialization and startapp attribution are already wired.
           </p>
           <div class="hero-actions">
             <button class="button button-primary" id="hapticButton" type="button">Test interaction</button>
@@ -56,6 +84,16 @@
             <div class="metric-label">Safe area</div>
             <div class="metric-value metric-value-small" id="safeAreaValue">T0 · R0 · B0 · L0</div>
             <div class="metric-note">Content-safe insets in CSS pixels</div>
+          </article>
+          <article class="metric-card">
+            <div class="metric-label">Performance</div>
+            <div class="metric-value" id="performanceValue">Auto profile</div>
+            <div class="metric-note" id="performanceNote">Detecting device capability</div>
+          </article>
+          <article class="metric-card">
+            <div class="metric-label">Lifecycle</div>
+            <div class="metric-value" id="lifecycleValue">Active</div>
+            <div class="metric-note" id="lifecycleNote">Animation scheduler is available</div>
           </article>
         </section>
 

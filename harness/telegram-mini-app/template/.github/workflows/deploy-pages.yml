@@ -30,6 +30,12 @@ jobs:
       - name: Verify source contract
         run: node scripts/verify-source.mjs
 
+      - name: Verify performance scheduler
+        run: node scripts/test-performance.mjs
+
+      - name: Verify Telegram bridge lifecycle
+        run: node scripts/test-bridge.mjs
+
       - name: Install dependencies
         shell: bash
         run: |

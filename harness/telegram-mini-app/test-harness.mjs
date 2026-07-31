@@ -5,7 +5,8 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
-  symlinkSync
+  symlinkSync,
+  writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, extname, join, relative, resolve, sep } from 'node:path';
@@ -95,12 +96,18 @@ try {
   assert.ok(!existsSync(resolve(output, 'dist')), 'Generator copied a stale template dist artifact');
   assert.ok(existsSync(resolve(output, 'scripts/verify-source.mjs')), 'Source verifier was not generated');
   assert.ok(existsSync(resolve(output, 'scripts/verify-dist.mjs')), 'Dist verifier was not generated');
+  assert.ok(existsSync(resolve(output, 'scripts/test-performance.mjs')), 'Performance scheduler test was not generated');
+  assert.ok(existsSync(resolve(output, 'scripts/test-bridge.mjs')), 'Telegram bridge test was not generated');
+  assert.ok(existsSync(resolve(output, 'src/performance.js')), 'Performance controller was not generated');
+  assert.ok(existsSync(resolve(output, 'performance-budget.json')), 'Performance budget was not generated');
   assert.ok(
     existsSync(resolve(output, '.github/workflows/deploy-pages.yml')),
     'GitHub Pages workflow was not generated'
   );
   const workflow = readFileSync(resolve(output, '.github/workflows/deploy-pages.yml'), 'utf8');
   assert.match(workflow, /node scripts\/verify-source\.mjs/, 'Pages workflow skips source verification');
+  assert.match(workflow, /node scripts\/test-performance\.mjs/, 'Pages workflow skips performance verification');
+  assert.match(workflow, /node scripts\/test-bridge\.mjs/, 'Pages workflow skips bridge lifecycle verification');
   assert.match(workflow, /npm run build/, 'Pages workflow skips the production build');
   assert.match(workflow, /node scripts\/verify-dist\.mjs dist/, 'Pages workflow skips dist verification');
   assert.match(workflow, /actions\/upload-pages-artifact@v\d+/, 'Pages workflow does not upload a Pages artifact');
@@ -108,12 +115,16 @@ try {
 
   assertGeneratorSubstitutions(output);
   run(process.execPath, ['scripts/verify-source.mjs'], { cwd: output });
+  run(process.execPath, ['scripts/test-performance.mjs'], { cwd: output });
+  run(process.execPath, ['scripts/test-bridge.mjs'], { cwd: output });
 
   const packageJsonPath = resolve(output, 'package.json');
   assert.ok(existsSync(packageJsonPath), 'Generated project is missing package.json');
   const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
   assert.ok(packageJson.scripts && packageJson.scripts.build, 'Generated package.json needs a build script');
   assert.ok(packageJson.scripts['verify:source'], 'Generated package.json needs verify:source');
+  assert.ok(packageJson.scripts['verify:performance'], 'Generated package.json needs verify:performance');
+  assert.ok(packageJson.scripts['verify:bridge'], 'Generated package.json needs verify:bridge');
   assert.ok(packageJson.scripts['verify:dist'], 'Generated package.json needs verify:dist');
   assert.ok(packageJson.scripts.verify, 'Generated package.json needs an end-to-end verify script');
 
@@ -131,6 +142,20 @@ try {
     );
     run('npm', ['run', 'build'], { cwd: output, env: buildEnvironment });
     run(process.execPath, ['scripts/verify-dist.mjs', 'dist'], { cwd: output });
+
+    const budget = JSON.parse(readFileSync(resolve(output, 'performance-budget.json'), 'utf8'));
+    const oversizedImage = resolve(output, 'dist', 'oversized-budget-test.png');
+    writeFileSync(oversizedImage, Buffer.alloc(budget.maxImageBytes + 1));
+    const budgetFailure = run(process.execPath, ['scripts/verify-dist.mjs', 'dist'], {
+      cwd: output,
+      expectFailure: true
+    });
+    assert.match(
+      budgetFailure.stderr,
+      /exceeds maxImageBytes/,
+      'Dist verifier did not explain the image budget failure'
+    );
+    rmSync(oversizedImage);
   } else {
     console.log('Build smoke skipped: install repository dependencies to exercise the dist verifier.');
   }

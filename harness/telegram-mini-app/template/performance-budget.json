@@ -1,0 +1,8 @@
+{
+  "maxHtmlBytes": 100000,
+  "maxJavaScriptBytes": 250000,
+  "maxCssBytes": 125000,
+  "maxImageBytes": 450000,
+  "maxTotalImageBytes": 1800000,
+  "maxTotalBytes": 3000000
+}

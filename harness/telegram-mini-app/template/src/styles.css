@@ -93,6 +93,40 @@ button {
   margin-left: auto;
 }
 
+html[data-performance-class="low"] .app-shell,
+html[data-reduced-motion="true"] .app-shell {
+  background: var(--tma-bg);
+}
+
+html[data-performance-class="low"] .app-shell::before,
+html[data-performance-class="low"] .hero-card::after,
+html[data-reduced-motion="true"] .app-shell::before,
+html[data-reduced-motion="true"] .hero-card::after {
+  display: none;
+}
+
+html[data-performance-class="low"] .hero-card,
+html[data-performance-class="low"] .metric-card,
+html[data-performance-class="low"] .launch-card,
+html[data-performance-class="low"] .button-primary,
+html[data-reduced-motion="true"] .hero-card,
+html[data-reduced-motion="true"] .metric-card,
+html[data-reduced-motion="true"] .launch-card,
+html[data-reduced-motion="true"] .button-primary {
+  box-shadow: none;
+}
+
+html[data-performance-class="low"] .button,
+html[data-reduced-motion="true"] .button {
+  transition: none;
+}
+
+html[data-app-active="false"] *,
+html[data-app-active="false"] *::before,
+html[data-app-active="false"] *::after {
+  animation-play-state: paused !important;
+}
+
 .topbar {
   display: flex;
   align-items: center;
@@ -412,6 +446,8 @@ noscript {
   *::before,
   *::after {
     scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

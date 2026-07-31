@@ -19,6 +19,22 @@ npm run dev
 npm run verify
 ```
 
+## Performance harness
+
+`src/performance.js` автоматически выбирает `low`, `balanced` или `high`, учитывая Telegram Android `LOW/AVERAGE/HIGH`, reduced motion и возможности устройства. Он измеряет refresh rate, не оставляет 60 FPS target крутиться на 120 rAF/s и останавливает общий scheduler, когда Mini App скрыт или деактивирован. Versioned Telegram SDK загружается с `defer` в `<head>` и имеет fail-open readiness timeout, а bridge вызывает `ready()` сразу после essential UI. Текущее состояние доступно через:
+
+```js
+window.TelegramMiniAppHarness.performance.getState();
+```
+
+Создавайте visual loops через `createFrameLoop(callback)`, считайте прогресс по переданному `delta` и вызывайте `destroy()` при удалении компонента. Не используйте `setInterval` для анимации.
+
+`destroy()` terminal: для повторной инициализации создайте новый bridge/controller/loop.
+
+Профиль и FPS можно переопределить в `public/runtime-config.js`; профиль `LOW` намеренно остаётся не выше 30 FPS. Лимиты production-сборки находятся в `performance-budget.json`; `npm run verify` поведенчески проверяет scheduler и Telegram lifecycle, а также размеры literal HTML-картинок и bundle budgets. 30 FPS, capability thresholds и конкретные budgets — консервативная политика starter, не требования Telegram.
+
+Рекомендации: [Telegram performance class](https://core.telegram.org/bots/webapps#additional-data-in-user-agent), [Telegram lifecycle events](https://core.telegram.org/bots/webapps#events-available-for-mini-apps), [MDN rAF](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame), [web.dev animation performance](https://web.dev/articles/animations-guide).
+
 ## Публикация
 
 1. Отправьте репозиторий в GitHub.
@@ -27,4 +43,3 @@ npm run verify
 4. Укажите URL в `/newapp`, `/setmenubutton` и Main Mini App через BotFather.
 
 Bot Token нельзя хранить во frontend. Для доверенной авторизации отправляйте `Telegram.WebApp.initData` на backend и проверяйте подпись по [официальному алгоритму Telegram](https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app).
-

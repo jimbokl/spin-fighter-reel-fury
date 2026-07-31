@@ -6,11 +6,13 @@
     botUsername: '__BOT_USERNAME__',
     shortName: '__SHORT_NAME__',
     environment: 'development',
-    telegramSdkUrl: 'https://telegram.org/js/telegram-web-app.js',
-    telegramSdkTimeoutMs: 3000,
     expandOnStart: true,
     syncTelegramColors: true,
     enableHaptics: true,
+    performanceMode: 'auto',
+    lowPowerFps: 30,
+    balancedFps: 60,
+    highPerformanceFps: 60,
     attributionStorageKey: '__SHORT_NAME__:startapp-attribution:v1'
   };
 })(window);

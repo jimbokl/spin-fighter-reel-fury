@@ -1,4 +1,5 @@
-var DEFAULT_SDK_URL = 'https://telegram.org/js/telegram-web-app.js';
+import { createFrameScheduler } from './performance.js';
+
 var DEFAULT_ATTRIBUTION_KEY = 'telegram-mini-app:startapp-attribution:v1';
 
 function isFunction(value) {
@@ -32,6 +33,23 @@ function mergeObjects(left, right) {
 function getWebApp() {
   if (!window.Telegram || !window.Telegram.WebApp) return null;
   return window.Telegram.WebApp;
+}
+
+function hasTelegramLaunchContext(locationLike) {
+  var currentLocation = locationLike || window.location;
+  var locationData = String(currentLocation.search || '') + '&' + String(currentLocation.hash || '');
+  return /(?:^|[?#&])tgWebApp(?:Data|Version|Platform|ThemeParams)=/i.test(locationData);
+}
+
+function isTelegramSession(webApp) {
+  if (!webApp) return false;
+  var platform = String(webApp.platform || '').toLowerCase();
+  return !!webApp.initData || (platform && platform !== 'unknown') || hasTelegramLaunchContext();
+}
+
+function waitForTelegramSdk() {
+  var ready = window.TelegramSdkReadyPromise;
+  return ready && isFunction(ready.then) ? ready : Promise.resolve();
 }
 
 function safeCall(target, methodName, args) {
@@ -163,50 +181,6 @@ function userSnapshot(webApp) {
   };
 }
 
-function loadTelegramSdk(url, timeoutMs, onLateLoad) {
-  return new Promise(function (resolve) {
-    var current = getWebApp();
-    if (current) {
-      resolve(current);
-      return;
-    }
-
-    var selector = 'script[data-telegram-mini-app-sdk]';
-    var script = document.querySelector(selector);
-    var resolved = false;
-    var shouldAppend = false;
-    var timer;
-
-    function settle() {
-      var webApp = getWebApp();
-      if (webApp && isFunction(onLateLoad)) onLateLoad(webApp);
-      if (!resolved) {
-        resolved = true;
-        window.clearTimeout(timer);
-        resolve(webApp);
-      }
-    }
-
-    if (!script) {
-      script = document.createElement('script');
-      script.src = url || DEFAULT_SDK_URL;
-      script.async = true;
-      script.setAttribute('data-telegram-mini-app-sdk', 'true');
-      shouldAppend = true;
-    }
-
-    script.addEventListener('load', settle);
-    script.addEventListener('error', settle);
-    if (shouldAppend) document.head.appendChild(script);
-    timer = window.setTimeout(function () {
-      if (!resolved) {
-        resolved = true;
-        resolve(getWebApp());
-      }
-    }, Math.max(500, Number(timeoutMs) || 3000));
-  });
-}
-
 export function createTelegramBridge(options) {
   var settings = options || {};
   var runtimeConfig = window.TELEGRAM_MINI_APP_CONFIG || {};
@@ -219,6 +193,8 @@ export function createTelegramBridge(options) {
   var appBindings = [];
   var emittedAttribution = '';
   var backButtonVisible = false;
+  var appliedRootValues = {};
+  var viewportStateStable = true;
   var state = {
     connected: false,
     platform: 'browser',
@@ -227,12 +203,15 @@ export function createTelegramBridge(options) {
     themeParams: {},
     viewportHeight: viewportHeight(),
     viewportStableHeight: viewportHeight(),
+    viewportStateStable: true,
     isExpanded: false,
+    isActive: document.visibilityState !== 'hidden' && !document.hidden,
     safeAreaInset: normalizeInset(null),
     contentSafeAreaInset: normalizeInset(null),
     user: null,
     attribution: resolveAttribution(null, config.attributionStorageKey || DEFAULT_ATTRIBUTION_KEY)
   };
+  var syncScheduler = createFrameScheduler(function () { syncState(); });
 
   function snapshot() {
     return {
@@ -243,7 +222,9 @@ export function createTelegramBridge(options) {
       themeParams: copyObject(state.themeParams),
       viewportHeight: state.viewportHeight,
       viewportStableHeight: state.viewportStableHeight,
+      viewportStateStable: state.viewportStateStable,
       isExpanded: state.isExpanded,
+      isActive: state.isActive,
       safeAreaInset: copyObject(state.safeAreaInset),
       contentSafeAreaInset: copyObject(state.contentSafeAreaInset),
       user: state.user ? copyObject(state.user) : null,
@@ -281,23 +262,37 @@ export function createTelegramBridge(options) {
     };
     var key;
 
-    root.style.setProperty('--tma-viewport-height', height + 'px');
-    root.style.setProperty('--tma-viewport-stable-height', stableHeight + 'px');
-    root.style.setProperty('--tma-safe-top', safe.top + 'px');
-    root.style.setProperty('--tma-safe-right', safe.right + 'px');
-    root.style.setProperty('--tma-safe-bottom', safe.bottom + 'px');
-    root.style.setProperty('--tma-safe-left', safe.left + 'px');
-    root.style.setProperty('--tma-content-safe-top', contentSafe.top + 'px');
-    root.style.setProperty('--tma-content-safe-right', contentSafe.right + 'px');
-    root.style.setProperty('--tma-content-safe-bottom', contentSafe.bottom + 'px');
-    root.style.setProperty('--tma-content-safe-left', contentSafe.left + 'px');
-    root.setAttribute('data-telegram', state.connected ? 'connected' : 'standalone');
-    root.setAttribute('data-color-scheme', state.colorScheme || 'dark');
+    function setProperty(name, value) {
+      var cacheKey = 'style:' + name;
+      if (appliedRootValues[cacheKey] === value) return;
+      appliedRootValues[cacheKey] = value;
+      root.style.setProperty(name, value);
+    }
+
+    function setAttribute(name, value) {
+      var cacheKey = 'attribute:' + name;
+      if (appliedRootValues[cacheKey] === value) return;
+      appliedRootValues[cacheKey] = value;
+      root.setAttribute(name, value);
+    }
+
+    if (state.viewportStateStable) setProperty('--tma-viewport-height', height + 'px');
+    setProperty('--tma-viewport-stable-height', stableHeight + 'px');
+    setProperty('--tma-safe-top', safe.top + 'px');
+    setProperty('--tma-safe-right', safe.right + 'px');
+    setProperty('--tma-safe-bottom', safe.bottom + 'px');
+    setProperty('--tma-safe-left', safe.left + 'px');
+    setProperty('--tma-content-safe-top', contentSafe.top + 'px');
+    setProperty('--tma-content-safe-right', contentSafe.right + 'px');
+    setProperty('--tma-content-safe-bottom', contentSafe.bottom + 'px');
+    setProperty('--tma-content-safe-left', contentSafe.left + 'px');
+    setAttribute('data-telegram', state.connected ? 'connected' : 'standalone');
+    setAttribute('data-color-scheme', state.colorScheme || 'dark');
 
     for (key in colorMap) {
       if (Object.prototype.hasOwnProperty.call(colorMap, key)) {
         var color = safeColor(theme[key]);
-        if (color) root.style.setProperty(colorMap[key], color);
+        if (color) setProperty(colorMap[key], color);
       }
     }
   }
@@ -312,6 +307,7 @@ export function createTelegramBridge(options) {
   }
 
   function syncState() {
+    var previous = JSON.stringify(snapshot());
     var fallbackHeight = viewportHeight();
     state.connected = !!app;
     state.platform = app ? String(app.platform || 'telegram') : 'browser';
@@ -320,20 +316,25 @@ export function createTelegramBridge(options) {
     state.themeParams = app ? copyObject(app.themeParams) : {};
     state.viewportHeight = app && isFiniteNumber(app.viewportHeight) ? app.viewportHeight : fallbackHeight;
     state.viewportStableHeight = app && isFiniteNumber(app.viewportStableHeight) ? app.viewportStableHeight : state.viewportHeight;
+    state.viewportStateStable = viewportStateStable;
     state.isExpanded = !!(app && app.isExpanded);
+    state.isActive = (app && typeof app.isActive === 'boolean' ? app.isActive : true) &&
+      document.visibilityState !== 'hidden' && !document.hidden;
     state.safeAreaInset = normalizeInset(app ? app.safeAreaInset : null);
     state.contentSafeAreaInset = normalizeInset(app ? app.contentSafeAreaInset : null);
     state.user = userSnapshot(app);
-    state.attribution = resolveAttribution(app, config.attributionStorageKey || DEFAULT_ATTRIBUTION_KEY);
     applyCssState();
     emitAttribution();
-    notify();
+    if (JSON.stringify(snapshot()) !== previous) notify();
   }
 
   function bindAppEvent(name) {
     if (!app || !isFunction(app.onEvent)) return;
-    var handler = function () {
-      syncState();
+    var handler = function (event) {
+      if (name === 'viewportChanged') {
+        viewportStateStable = !event || event.isStateStable !== false;
+      }
+      syncScheduler.schedule();
     };
     safeCall(app, 'onEvent', [name, handler]);
     appBindings.push({ name: name, handler: handler });
@@ -358,12 +359,18 @@ export function createTelegramBridge(options) {
       return;
     }
     app = webApp;
+    state.attribution = resolveAttribution(app, config.attributionStorageKey || DEFAULT_ATTRIBUTION_KEY);
     safeCall(app, 'ready');
     if (config.expandOnStart !== false) safeCall(app, 'expand');
     bindAppEvent('themeChanged');
     bindAppEvent('viewportChanged');
-    bindAppEvent('safeAreaChanged');
-    bindAppEvent('contentSafeAreaChanged');
+    var supportsBotApi80 = isFunction(app.isVersionAtLeast) && safeCall(app, 'isVersionAtLeast', ['8.0']) === true;
+    if (supportsBotApi80) {
+      bindAppEvent('safeAreaChanged');
+      bindAppEvent('contentSafeAreaChanged');
+      bindAppEvent('activated');
+      bindAppEvent('deactivated');
+    }
     if (app.BackButton && isFunction(app.BackButton.onClick)) safeCall(app.BackButton, 'onClick', [handleNativeBack]);
     if (config.syncTelegramColors !== false) {
       if (app.themeParams && safeColor(app.themeParams.bg_color)) safeCall(app, 'setBackgroundColor', [app.themeParams.bg_color]);
@@ -373,35 +380,44 @@ export function createTelegramBridge(options) {
   }
 
   function handleResize() {
-    syncState();
+    syncScheduler.schedule();
+  }
+
+  function handleTelegramSdkLoaded() {
+    var loaded = getWebApp();
+    if (isTelegramSession(loaded)) connect(loaded);
   }
 
   function init() {
+    if (destroyed) return Promise.reject(new Error('Telegram bridge destroy() is terminal; create a new bridge'));
     if (initialized) return Promise.resolve(snapshot());
     initialized = true;
     destroyed = false;
     window.addEventListener('resize', handleResize);
+    window.addEventListener('telegram-mini-app:sdk-loaded', handleTelegramSdkLoaded);
+    document.addEventListener('visibilitychange', handleResize);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', handleResize);
     var current = getWebApp();
-    if (current) {
+    if (isTelegramSession(current)) {
       connect(current);
       return Promise.resolve(snapshot());
     }
     syncState();
-    return loadTelegramSdk(
-      config.telegramSdkUrl || DEFAULT_SDK_URL,
-      config.telegramSdkTimeoutMs,
-      connect
-    ).then(function (webApp) {
-      if (webApp) connect(webApp);
+    return waitForTelegramSdk().then(function () {
+      var loaded = getWebApp();
+      if (isTelegramSession(loaded)) connect(loaded);
       return snapshot();
     });
   }
 
   function destroy() {
     var index;
+    if (destroyed) return;
     destroyed = true;
+    syncScheduler.destroy();
     window.removeEventListener('resize', handleResize);
+    window.removeEventListener('telegram-mini-app:sdk-loaded', handleTelegramSdkLoaded);
+    document.removeEventListener('visibilitychange', handleResize);
     if (window.visualViewport) window.visualViewport.removeEventListener('resize', handleResize);
     if (app && isFunction(app.offEvent)) {
       for (index = 0; index < appBindings.length; index += 1) {

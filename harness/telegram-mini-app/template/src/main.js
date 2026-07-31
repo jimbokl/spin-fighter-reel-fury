@@ -1,5 +1,6 @@
 import './styles.css';
 import { createTelegramBridge } from './telegram-bridge.js';
+import { createPerformanceController } from './performance.js';
 
 var config = window.TELEGRAM_MINI_APP_CONFIG || {};
 
@@ -9,7 +10,8 @@ function byId(id) {
 
 function text(id, value) {
   var element = byId(id);
-  if (element) element.textContent = String(value);
+  var next = String(value);
+  if (element && element.textContent !== next) element.textContent = next;
 }
 
 function displayName(user) {
@@ -32,6 +34,9 @@ text('appName', runtimeName());
 text('environmentLabel', String(config.environment || 'development').toUpperCase() + ' HARNESS');
 document.title = runtimeName();
 
+var performanceController = createPerformanceController(config);
+performanceController.init();
+
 var bridge = createTelegramBridge({
   config: config,
   onAttribution: function (attribution) {
@@ -52,13 +57,28 @@ function render(state) {
   text('platformValue', platform + version);
   text('launchValue', launchParam ? 'Attributed launch' : 'Direct launch');
   text('attributionValue', launchParam || 'No startapp parameter');
-  text('viewportValue', Math.round(state.viewportHeight) + ' px');
-  text('viewportNote', 'Stable: ' + Math.round(state.viewportStableHeight) + ' px');
+  if (state.viewportStateStable) {
+    text('viewportValue', Math.round(state.viewportHeight) + ' px');
+    text('viewportNote', 'Stable: ' + Math.round(state.viewportStableHeight) + ' px');
+  }
   text('safeAreaValue', insetText(state.contentSafeAreaInset));
   text('themeValue', state.colorScheme === 'light' ? 'Light theme' : 'Dark theme');
+  performanceController.setTelegramActive(state.isActive);
+}
+
+function renderPerformance(state) {
+  var profile = state.profile.charAt(0).toUpperCase() + state.profile.slice(1);
+  var source = state.telegramPerformanceClass
+    ? 'Telegram Android: ' + state.telegramPerformanceClass
+    : 'Auto: ' + state.reason;
+  text('performanceValue', profile + ' · ' + state.targetFps + ' FPS');
+  text('performanceNote', source);
+  text('lifecycleValue', state.active ? 'Active' : 'Paused');
+  text('lifecycleNote', state.active ? 'Animation scheduler is available' : 'Frames and UI work are suspended');
 }
 
 bridge.subscribe(render);
+performanceController.subscribe(renderPerformance);
 
 bridge.onBack(function () {
   bridge.hideBackButton();
@@ -91,5 +111,6 @@ bridge.init().then(function () {
 
 window.TelegramMiniAppHarness = {
   bridge: bridge,
+  performance: performanceController,
   config: config
 };

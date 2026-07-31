@@ -3,7 +3,8 @@ import {
   existsSync,
   lstatSync,
   readFileSync,
-  readdirSync
+  readdirSync,
+  statSync
 } from 'node:fs';
 import {
   basename,
@@ -19,6 +20,7 @@ const TEXT_EXTENSIONS = new Set([
 ]);
 
 const PLACEHOLDER_NAMES = ['APP_NAME', 'BOT_USERNAME', 'SHORT_NAME'];
+const IMAGE_EXTENSIONS = new Set(['.avif', '.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp']);
 
 function isInside(parent, child) {
   const path = relative(parent, child);
@@ -137,11 +139,28 @@ function assertSafeAreaAndViewport(corpus, indexHtml) {
   assert.match(corpus, /contentSafeAreaChanged/, 'Missing Telegram contentSafeAreaChanged synchronization');
   assert.match(corpus, /viewportChanged/, 'Missing Telegram viewportChanged synchronization');
   assert.match(corpus, /viewportHeight/, 'Missing Telegram viewportHeight synchronization');
-  assert.match(corpus, /--(?:app|tg|tma)-viewport(?:-stable)?-height/, 'Missing CSS viewport-height bridge');
+  assert.match(corpus, /viewportStableHeight/, 'Missing Telegram viewportStableHeight synchronization');
+  assert.match(corpus, /isStateStable/, 'Missing Telegram stable viewport-event handling');
+  assert.match(corpus, /--(?:app|tg|tma)-viewport-stable-height/, 'Missing stable CSS viewport-height bridge');
   assert.match(corpus, /style\.setProperty\s*\(/, 'Viewport synchronization must update a CSS custom property');
 }
 
 function assertRuntimeConfigAndStartApp(root, files, indexHtml) {
+  const telegramSdkPattern = /<script[^>]+src=['"]https:\/\/telegram\.org\/js\/telegram-web-app\.js\?\d+['"][^>]*>/i;
+  const telegramSdkMatch = telegramSdkPattern.exec(indexHtml);
+  const telegramSdkIndex = telegramSdkMatch ? telegramSdkMatch.index : -1;
+  const headEndIndex = indexHtml.search(/<\/head>/i);
+  const applicationScriptIndex = indexHtml.search(/<script[^>]+type=['"]module['"][^>]*>/i);
+  assert.ok(telegramSdkIndex >= 0, 'Official versioned Telegram SDK must be loaded from <head>');
+  assert.match(telegramSdkMatch ? telegramSdkMatch[0] : '', /\bdefer\b/i, 'Telegram SDK must not block HTML parsing');
+  assert.match(indexHtml, /TelegramSdkReadyPromise/, 'Missing Telegram SDK readiness promise');
+  assert.match(indexHtml, /onload=['"]window\.TelegramSdkSettle\('loaded'\)['"]/, 'Telegram SDK load must settle startup');
+  assert.match(indexHtml, /onerror=['"]window\.TelegramSdkSettle\('error'\)['"]/, 'Telegram SDK failure must fail open');
+  assert.ok(headEndIndex >= 0 && telegramSdkIndex < headEndIndex, 'Telegram SDK script must be inside <head>');
+  assert.ok(
+    applicationScriptIndex >= 0 && telegramSdkIndex < applicationScriptIndex,
+    'Telegram SDK must load before the application module'
+  );
   assert.match(
     indexHtml,
     /<script[^>]+src=['"]\.\/runtime-config\.js['"][^>]*>/i,
@@ -159,6 +178,7 @@ function assertRuntimeConfigAndStartApp(root, files, indexHtml) {
   assert.ok(globalMatch, 'runtime-config.js must expose a window.*_CONFIG object');
 
   const corpus = files.map(file => file.text).join('\n');
+  assert.match(corpus, /telegram-mini-app:sdk-loaded/, 'Bridge must reconnect after a late Telegram SDK load');
   assert.ok(
     corpus.includes('window.' + globalMatch[1]),
     `Application source does not consume window.${globalMatch[1]}`
@@ -166,6 +186,94 @@ function assertRuntimeConfigAndStartApp(root, files, indexHtml) {
   assert.match(corpus, /initDataUnsafe[\s\S]{0,160}start_param/, 'Missing Telegram initData start_param marker');
   assert.match(corpus, /tgWebAppStartParam/, 'Missing tgWebAppStartParam query fallback');
   assert.match(corpus, /['"`]startapp['"`]/, 'Missing browser startapp query fallback');
+  assert.ok(corpus.includes('tgWebApp'), 'Missing Telegram launch-context detection');
+  for (const launchField of ['Data', 'Version', 'Platform', 'ThemeParams']) {
+    assert.ok(corpus.includes(launchField), `Missing Telegram launch-context field: tgWebApp${launchField}`);
+  }
+}
+
+function assertPerformanceContract(root, corpus, indexHtml, sourceMode) {
+  if (sourceMode) {
+    const modulePath = resolve(root, 'src', 'performance.js');
+    assert.ok(existsSync(modulePath), 'src/performance.js is missing');
+    const moduleSource = readFileSync(modulePath, 'utf8');
+    assert.match(moduleSource, /export function createFrameScheduler\s*\(/, 'Missing shared frame scheduler');
+    assert.match(moduleSource, /export function createPerformanceController\s*\(/, 'Missing performance controller');
+  }
+
+  assert.ok(corpus.includes('Telegram-Android'), 'Missing Telegram Android performance-class detection');
+  for (const performanceClass of ['LOW', 'AVERAGE', 'HIGH']) {
+    assert.ok(corpus.includes(performanceClass), `Missing Telegram Android ${performanceClass} profile`);
+  }
+  assert.match(corpus, /prefers-reduced-motion/, 'Missing reduced-motion performance profile');
+  assert.match(corpus, /requestAnimationFrame/, 'Visual work must use requestAnimationFrame');
+  assert.match(corpus, /cancelAnimationFrame/, 'Animation frames need an explicit cancellation path');
+  assert.match(corpus, /visibilitychange/, 'Missing Page Visibility lifecycle pause');
+  assert.match(corpus, /pagehide/, 'Missing pagehide lifecycle fallback');
+  assert.match(corpus, /pageshow/, 'Missing pageshow lifecycle resume');
+  assert.ok(corpus.includes('activated'), 'Missing Telegram activated lifecycle event');
+  assert.ok(corpus.includes('deactivated'), 'Missing Telegram deactivated lifecycle event');
+  assert.match(corpus, /\.isActive/, 'Missing Telegram WebApp.isActive integration');
+  assert.match(corpus, /isVersionAtLeast/, 'Bot API 8.0 lifecycle and safe-area APIs must be feature-gated');
+  assert.match(corpus, /data-performance-class/, 'Missing CSS performance profile hook');
+  assert.match(corpus, /data-app-active/, 'Missing inactive CSS pause hook');
+  assert.match(corpus, /\.scheduler/, 'Missing progressive browser scheduler detection');
+  assert.match(corpus, /\.yield/, 'Missing progressive scheduler.yield support');
+  assert.match(corpus, /setTimeout/, 'Missing old-WebView scheduling fallback');
+  assert.doesNotMatch(corpus, /\bsetInterval\s*\(/, 'Starter harness must not ship interval-driven background work');
+
+  for (const match of indexHtml.matchAll(/<img\b[^>]*>/gi)) {
+    const tag = match[0];
+    assert.match(tag, /\balt\s*=\s*['"][^'"]*['"]/i, `Image is missing alt text: ${tag}`);
+    assert.match(tag, /\bwidth\s*=\s*['"]?\d+/i, `Image is missing an intrinsic width: ${tag}`);
+    assert.match(tag, /\bheight\s*=\s*['"]?\d+/i, `Image is missing an intrinsic height: ${tag}`);
+  }
+}
+
+function readPerformanceBudget(root) {
+  const path = [
+    resolve(root, 'performance-budget.json'),
+    resolve(dirname(root), 'performance-budget.json')
+  ].find(existsSync);
+  assert.ok(path, 'performance-budget.json is missing');
+  const budget = JSON.parse(readFileSync(path, 'utf8'));
+  for (const key of [
+    'maxHtmlBytes',
+    'maxJavaScriptBytes',
+    'maxCssBytes',
+    'maxImageBytes',
+    'maxTotalImageBytes',
+    'maxTotalBytes'
+  ]) {
+    assert.ok(Number.isFinite(budget[key]) && budget[key] > 0, `Invalid performance budget: ${key}`);
+  }
+  return budget;
+}
+
+function assertPerformanceBudget(root, files) {
+  const budget = readPerformanceBudget(root);
+  const runtimeFiles = files.filter(path => extname(path).toLowerCase() !== '.map');
+  const totals = { html: 0, javascript: 0, css: 0, images: 0, total: 0 };
+
+  for (const path of runtimeFiles) {
+    const extension = extname(path).toLowerCase();
+    const bytes = statSync(path).size;
+    totals.total += bytes;
+    if (extension === '.html' || extension === '.htm') totals.html += bytes;
+    if (extension === '.js' || extension === '.mjs') totals.javascript += bytes;
+    if (extension === '.css') totals.css += bytes;
+    if (IMAGE_EXTENSIONS.has(extension)) {
+      totals.images += bytes;
+      assert.ok(bytes <= budget.maxImageBytes, `${relative(root, path)} exceeds maxImageBytes (${bytes} > ${budget.maxImageBytes})`);
+    }
+  }
+
+  assert.ok(totals.html <= budget.maxHtmlBytes, `HTML exceeds budget (${totals.html} > ${budget.maxHtmlBytes})`);
+  assert.ok(totals.javascript <= budget.maxJavaScriptBytes, `JavaScript exceeds budget (${totals.javascript} > ${budget.maxJavaScriptBytes})`);
+  assert.ok(totals.css <= budget.maxCssBytes, `CSS exceeds budget (${totals.css} > ${budget.maxCssBytes})`);
+  assert.ok(totals.images <= budget.maxTotalImageBytes, `Images exceed budget (${totals.images} > ${budget.maxTotalImageBytes})`);
+  assert.ok(totals.total <= budget.maxTotalBytes, `Artifact exceeds budget (${totals.total} > ${budget.maxTotalBytes})`);
+  return totals;
 }
 
 function referenceValues(text) {
@@ -236,6 +344,8 @@ export function verifySource(rootDirectory) {
   assertPagesRelativeReferences(files, root, false);
   assertSafeAreaAndViewport(corpus, indexHtml);
   assertRuntimeConfigAndStartApp(root, files, indexHtml);
+  assertPerformanceContract(root, corpus, indexHtml, true);
+  readPerformanceBudget(root);
   assertManifest(root, false);
 
   const viteConfig = ['vite.config.mjs', 'vite.config.js'].map(name => resolve(root, name)).find(existsSync);
@@ -270,7 +380,10 @@ export function verifyDist(distDirectory) {
   assertPagesRelativeReferences(files, root, true);
   assertSafeAreaAndViewport(corpus, indexHtml);
   assertRuntimeConfigAndStartApp(root, files, indexHtml);
+  assertPerformanceContract(root, corpus, indexHtml, false);
   assertManifest(root, true);
 
-  return { root, files: allFiles.length };
+  const budget = assertPerformanceBudget(root, allFiles);
+
+  return { root, files: allFiles.length, budget };
 }
