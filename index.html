@@ -24,7 +24,6 @@
 <link rel="icon" type="image/png" href="./icon.png">
 <link rel="apple-touch-icon" href="./icon.png">
 <link rel="manifest" href="./site.webmanifest">
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 /* ═══════════════════════════════════════════════════════════
    SPIN FIGHTER: REEL FURY — v0.2 «Golden Hour»
@@ -68,8 +67,10 @@
 html { height:100%; overflow:hidden; background:#08060d; }
 body {
   width:100%;
-  height:var(--tg-viewport-stable-height, 100dvh);
-  min-height:var(--tg-viewport-height, 100dvh);
+  height:100vh;
+  height:var(--tg-viewport-stable-height, 100vh);
+  min-height:100vh;
+  min-height:var(--tg-viewport-height, 100vh);
   overflow:hidden;
   font-family:'Segoe UI', system-ui, -apple-system, sans-serif;
   background: var(--bg);
@@ -79,6 +80,12 @@ body {
   -webkit-tap-highlight-color: transparent;
   touch-action:manipulation;
   overscroll-behavior:none;
+}
+@supports (height:100dvh) {
+  body {
+    height:var(--tg-viewport-stable-height, 100dvh);
+    min-height:var(--tg-viewport-height, 100dvh);
+  }
 }
 
 /* ── Живой фон комнаты ─────────────────────────────── */
@@ -993,6 +1000,21 @@ body::after {
 </div>
 </div>
 
+<!-- Self-hosted SDK: avoids a parser-blocking dependency on telegram.org in mobile WebViews. -->
+<script vite-ignore src="./telegram-web-app.js"></script>
+<script>
+// ES5-compatible first paint guard: Telegram must dismiss its native loader even
+// when the game engine cannot start in an outdated Android System WebView.
+(function () {
+  try {
+    var telegramApp = window.Telegram && window.Telegram.WebApp;
+    if (!telegramApp) return;
+    telegramApp.ready();
+    window.__spinTelegramReady = true;
+    if (typeof telegramApp.expand === 'function') telegramApp.expand();
+  } catch (_) {}
+})();
+</script>
 <script>
 // ═══════════════════════════════════════════════════════════════
 //  SPIN FIGHTER: REEL FURY · ENGINE v0.2
@@ -1005,20 +1027,23 @@ const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ─── TELEGRAM MINI APP ───────────────────────────────
 // Все вызовы защищены проверками, поэтому игра продолжает работать в обычном браузере.
 const TelegramBridge = {
-  app: window.Telegram?.WebApp || null,
+  app: (window.Telegram && window.Telegram.WebApp) || null,
   initialized: false,
   active: false,
 
   supports(version) {
     if (!this.active) return false;
-    try { return this.app?.isVersionAtLeast?.(version) ?? true; }
+    try {
+      if (!this.app || typeof this.app.isVersionAtLeast !== 'function') return true;
+      return this.app.isVersionAtLeast(version);
+    }
     catch (_) { return false; }
   },
 
   call(method, ...args) {
     if (!this.active) return undefined;
     try {
-      const fn = this.app?.[method];
+      const fn = this.app && this.app[method];
       if (typeof fn === 'function') return fn.apply(this.app, args);
     } catch (_) {}
     return undefined;
@@ -1038,7 +1063,7 @@ const TelegramBridge = {
     if (this.supports('7.10')) this.call('setBottomBarColor', '#08060d');
     this.call('expand');
 
-    const user = this.app.initDataUnsafe?.user;
+    const user = this.app.initDataUnsafe && this.app.initDataUnsafe.user;
     if (user) {
       const displayName = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username || 'Игрок';
       const profile = document.getElementById('telegramProfile');
@@ -1054,26 +1079,35 @@ const TelegramBridge = {
     const refreshLayout = () => requestAnimationFrame(() => {
       window.dispatchEvent(new Event('resize'));
     });
-    this.app.onEvent?.('viewportChanged', refreshLayout);
+    if (typeof this.app.onEvent === 'function') this.app.onEvent('viewportChanged', refreshLayout);
     if (this.supports('8.0')) {
-      this.app.onEvent?.('safeAreaChanged', refreshLayout);
-      this.app.onEvent?.('contentSafeAreaChanged', refreshLayout);
+      if (typeof this.app.onEvent === 'function') {
+        this.app.onEvent('safeAreaChanged', refreshLayout);
+        this.app.onEvent('contentSafeAreaChanged', refreshLayout);
+      }
     }
-    if (this.supports('6.1')) this.app.BackButton?.onClick(() => window.game?.backToIntro());
+    if (this.supports('6.1') && this.app.BackButton && typeof this.app.BackButton.onClick === 'function') {
+      this.app.BackButton.onClick(() => {
+        if (window.game && typeof window.game.backToIntro === 'function') window.game.backToIntro();
+      });
+    }
 
-    // Скрываем нативный loader Telegram только после готовности основного интерфейса.
-    this.call('ready');
+    // Обычно loader уже снят ES5-guard выше; повторяем вызов только как fallback.
+    if (!window.__spinTelegramReady) {
+      this.call('ready');
+      window.__spinTelegramReady = true;
+    }
   },
 
   enterGame() {
     if (!this.active) return;
     if (this.supports('6.1')) {
-      try { this.app?.BackButton?.show(); } catch (_) {}
+      try { if (this.app && this.app.BackButton) this.app.BackButton.show(); } catch (_) {}
     }
     if (this.supports('6.2')) this.call('enableClosingConfirmation');
     // Telegram требует пользовательский жест для входа в полноэкранный режим.
     if (this.supports('8.0')) {
-      if (!this.app?.isFullscreen) this.call('requestFullscreen');
+      if (!this.app || !this.app.isFullscreen) this.call('requestFullscreen');
       if (window.matchMedia('(orientation: portrait)').matches) this.call('lockOrientation');
     }
   },
@@ -1081,30 +1115,42 @@ const TelegramBridge = {
   leaveGame() {
     if (!this.active) return;
     if (this.supports('6.1')) {
-      try { this.app?.BackButton?.hide(); } catch (_) {}
+      try { if (this.app && this.app.BackButton) this.app.BackButton.hide(); } catch (_) {}
     }
     if (this.supports('6.2')) this.call('disableClosingConfirmation');
     if (this.supports('8.0')) {
       this.call('unlockOrientation');
-      if (this.app?.isFullscreen) this.call('exitFullscreen');
+      if (this.app && this.app.isFullscreen) this.call('exitFullscreen');
     }
   },
 
   impact(style = 'light') {
     if (this.supports('6.1')) {
-      try { this.app?.HapticFeedback?.impactOccurred(style); } catch (_) {}
+      try {
+        if (this.app && this.app.HapticFeedback && typeof this.app.HapticFeedback.impactOccurred === 'function') {
+          this.app.HapticFeedback.impactOccurred(style);
+        }
+      } catch (_) {}
     }
   },
 
   selection() {
     if (this.supports('6.1')) {
-      try { this.app?.HapticFeedback?.selectionChanged(); } catch (_) {}
+      try {
+        if (this.app && this.app.HapticFeedback && typeof this.app.HapticFeedback.selectionChanged === 'function') {
+          this.app.HapticFeedback.selectionChanged();
+        }
+      } catch (_) {}
     }
   },
 
   notification(type) {
     if (this.supports('6.1')) {
-      try { this.app?.HapticFeedback?.notificationOccurred(type); } catch (_) {}
+      try {
+        if (this.app && this.app.HapticFeedback && typeof this.app.HapticFeedback.notificationOccurred === 'function') {
+          this.app.HapticFeedback.notificationOccurred(type);
+        }
+      } catch (_) {}
     }
   }
 };
@@ -1781,8 +1827,10 @@ class Game {
       if (pSym && eSym) {
         const pAct = this.resolveJoker(pSym, pLine, slot);
         const eAct = this.resolveJoker(eSym, eLine, slot);
-        const pI = INTERACTIONS[pAct.family]?.[eAct.family] || { mult:1 };
-        const eI = INTERACTIONS[eAct.family]?.[pAct.family] || { mult:1 };
+        const pFamilyMap = INTERACTIONS[pAct.family];
+        const eFamilyMap = INTERACTIONS[eAct.family];
+        const pI = (pFamilyMap && pFamilyMap[eAct.family]) || { mult:1 };
+        const eI = (eFamilyMap && eFamilyMap[pAct.family]) || { mult:1 };
         const pDmg = this.calcDamage(pAct, pI, this.pCombo, pOpen, 'player');
         const eDmg = this.calcDamage(eAct, eI, this.eCombo, eOpen, 'enemy');
 
@@ -1833,10 +1881,10 @@ class Game {
       const hasJoker = line.some(s => s === 'joker');
       return { name: hasJoker ? 'Ложный джекпот' : 'Джекпот-приём', mult: hasJoker ? 2.0 : 2.5, type: hasJoker ? 'false_jackpot' : 'jackpot' };
     }
-    const fams = line.map(s => SYMBOLS[s]?.family);
+    const fams = line.map(s => SYMBOLS[s] && SYMBOLS[s].family);
     if (fams[0] && fams[0] === fams[1] && fams[1] === fams[2]) return { name:'Серия', mult:1.6, type:'series', family:fams[0] };
-    const tags = line.map(s => SYMBOLS[s]?.tags || []);
-    if (tags[0]?.includes('light') && tags[1]?.includes('medium') && tags[2]?.includes('heavy'))
+    const tags = line.map(s => (SYMBOLS[s] && SYMBOLS[s].tags) || []);
+    if (tags[0] && tags[0].includes('light') && tags[1] && tags[1].includes('medium') && tags[2] && tags[2].includes('heavy'))
       return { name:'Восходящая', mult:2.0, type:'ascending' };
     if (line[0] === line[1] || line[1] === line[2] || line[0] === line[2]) return { name:'Двойка', mult:1.25, type:'double' };
     if (new Set(fams).size === 3) return { name:'Разнобой', mult:0.8, type:'mixed' };
@@ -1848,7 +1896,7 @@ class Game {
     if (interaction.passive) return 0;
     if (interaction.ignored) return sym.baseDamage;
     let raw = sym.baseDamage;
-    raw *= (sym.upgradeMult?.[1] || 1);
+    raw *= ((sym.upgradeMult && sym.upgradeMult[1]) || 1);
     raw *= combo.mult;
     raw *= (side === 'player') ? this.stanceMult : 1;
     if (side === 'enemy' && this.stance === 'aggression') raw *= 1.15;
@@ -2040,9 +2088,9 @@ class Game {
       const vis = this.enemyVisible[r];
       const len = this.enemyReels[r].length;
       const top = SYMBOLS[vis.top], bot = SYMBOLS[vis.bottom], ctr = SYMBOLS[vis.center];
-      if (SYMBOLS[vis.center]?.family === 'strike') continue; // уже удар
-      if (top?.family === 'strike') candidates.push({ r, dir:'up', top: true });
-      if (bot?.family === 'strike') candidates.push({ r, dir:'down', top: false });
+      if (SYMBOLS[vis.center] && SYMBOLS[vis.center].family === 'strike') continue; // уже удар
+      if (top && top.family === 'strike') candidates.push({ r, dir:'up', top: true });
+      if (bot && bot.family === 'strike') candidates.push({ r, dir:'down', top: false });
     }
     // Шафл для разнообразия, сортируем случайно
     for (let i = candidates.length - 1; i > 0; i--) {
@@ -2065,7 +2113,8 @@ class Game {
     // Холд: если на линии уже есть удар — закрепить
     if (Math.random() < 0.4 && this.enemy.focus >= 1) {
       for (let r = 0; r < 3; r++) {
-        if (SYMBOLS[this.enemyVisible[r].center]?.family === 'strike' && !this.enemyHolds?.[r]) {
+        const enemyCenter = SYMBOLS[this.enemyVisible[r].center];
+        if (enemyCenter && enemyCenter.family === 'strike' && !(this.enemyHolds && this.enemyHolds[r])) {
           if (!this.enemyHolds) this.enemyHolds = [false, false, false];
           this.enemyHolds[r] = true;
           this.enemy.focus -= 1;
@@ -2275,7 +2324,7 @@ class Game {
 
   backToIntro() {
     const intro = document.getElementById('introOverlay');
-    if (!intro?.classList.contains('hidden')) {
+    if (!intro || !intro.classList.contains('hidden')) {
       TelegramBridge.leaveGame();
       return;
     }
