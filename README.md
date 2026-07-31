@@ -2,7 +2,7 @@
 
 Готовая Telegram Mini App-версия игры **Spin Fighter: Reel Fury**. Приложение остаётся обычным статическим сайтом и одновременно использует Telegram WebApp SDK, когда открыто внутри Telegram.
 
-Версия 2.8.0 — **Cool Run**. Первый запуск теперь сразу объясняет цель: пройти маршрут из шести боёв до босса, а обучение ведёт по трём действиям прямо на боевом экране. После победы сначала принимается одно понятное решение о трофее, затем открываются лечение, следующий бой и публичный демо-кейс AdCombo. В Telegram приложение остаётся в стандартном окне и не вызывает `expand()` автоматически. На мобильных Telegram WebView включается thermal profile: барабаны ограничены 20 FPS, частицы и дорогие CSS-эффекты выключены, а Web Audio засыпает после каждого короткого звука. Баланс, лут, Safe Run, Fight IQ и legacy-запуск сохранены.
+Версия 2.9.0 — **Lean Strike**. Мобильные барабаны теперь обновляют только реально изменившиеся классы и изображения, не переписывают скрытые `title` и не повторяют одинаковый accessibility label. Это сокращает DOM churn во время каждого SPIN без изменения RNG, баланса или визуального результата. Performance harness дополнен offscreen lifecycle guard на `IntersectionObserver`, раздельными modern/legacy cold-start бюджетами и автоматическими правилами загрузки изображений и media. Стандартное окно Telegram, thermal profile 20 FPS, Safe Run, Fight IQ, лут и legacy-запуск сохранены.
 
 **Запустить в Telegram:** https://t.me/SpinFighterReelFuryBot?startapp
 
@@ -29,7 +29,7 @@ Vite покажет локальный адрес, обычно `http://localhos
 npm run verify
 ```
 
-Команда проверяет fresh-duel и полную кампанию, Web Audio lifecycle, все 32 графических ассета и performance-бюджеты, собирает проект, валидирует относительные пути GitHub Pages и прогоняет сквозной smoke-тест генератора Telegram Mini App. После неё опубликуйте содержимое папки `dist/` на любом хостинге с **HTTPS**.
+Команда проверяет fresh-duel и полную кампанию, Web Audio lifecycle, DOM-записи барабанов, все 33 боевых изображения и performance-бюджеты, собирает проект, валидирует относительные пути GitHub Pages и прогоняет сквозной smoke-тест генератора Telegram Mini App. После неё опубликуйте содержимое папки `dist/` на любом хостинге с **HTTPS**.
 
 В репозитории уже настроен `.github/workflows/deploy-pages.yml`: каждый push в `main` собирает игру и публикует её через GitHub Pages.
 
@@ -63,6 +63,7 @@ Mini App опубликован и подключён к боту [@SpinFighterR
 - ИИ оценивает реальный Уклон, Череп, гвард, lethal, HOUSE FURY и Ва-банк вместо завышенных фиксированных бонусов защите;
 - последовательная кривая свежего боя: шанс Auto-политики убывает от 91,3% на первом противнике до 16,3% на боссе, без более лёгкого следующего этапа;
 - мобильный thermal mode: 30 ячеек барабанов вместо 144, один общий paced-цикл до 20 FPS в Telegram, canvas-частицы выключены, без кадрового blur, размытого прожектора и холостых rAF-пробуждений на 120 Гц;
+- барабаны кэшируют symbol family/src и доступное описание, поэтому одинаковый кадр не создаёт DOM/attribute churn;
 - нулевая необязательная активность после Telegram `deactivated`/Page Visibility: остановка кадров, CSS-анимаций, автоспина и Web Audio до возврата;
 - сохранённый mute не создаёт и не возобновляет `AudioContext`; процедурные удары используют один общий noise-buffer;
 - 33 боевых изображения уменьшены до фактически нужного разрешения, а favicon/install icons имеют отдельные release-бюджеты;
@@ -104,7 +105,7 @@ Campaign-прогон выполняет 4 800 полных забегов по 
 
 ## Harness для следующего Mini App
 
-В репозитории есть самостоятельный генератор [harness/telegram-mini-app](harness/telegram-mini-app/README.md). Он создаёт новый Vite-проект со стандартным окном Telegram, синхронизацией viewport/safe-area/theme, `startapp`-атрибуцией, runtime config, Back Button, haptics, проверками GitHub Pages и готовым deployment workflow. Performance harness определяет Android performance class, ограничивает low profile до 30 FPS, объединяет активные задачи в один timer, приостанавливает media/network/sensors/Web Audio по lifecycle и проверяет отдельные бюджеты image/icon/font/audio/video/WASM. Adaptive jank guard отслеживает активные `long-animation-frame`/`longtask` длиннее 50 мс и после трёх событий за 10 секунд защёлкивает `auto`/`balanced` в low profile до перезапуска controller.
+В репозитории есть самостоятельный генератор [harness/telegram-mini-app](harness/telegram-mini-app/README.md). Он создаёт новый Vite-проект со стандартным окном Telegram, синхронизацией viewport/safe-area/theme, `startapp`-атрибуцией, runtime config, Back Button, haptics, проверками GitHub Pages и готовым deployment workflow. Performance harness определяет Android performance class, ограничивает low profile до 30 FPS, объединяет активные задачи в один timer, приостанавливает media/network/sensors/Web Audio по lifecycle и через `IntersectionObserver` не будит offscreen video/canvas. CI отдельно ограничивает modern/legacy cold-start paths, initial CSS, eager images и остальные типы ассетов. Adaptive jank guard отслеживает активные `long-animation-frame`/`longtask` длиннее 50 мс и после трёх событий за 10 секунд защёлкивает `auto`/`balanced` в low profile до перезапуска controller.
 
 ```bash
 node harness/telegram-mini-app/create.mjs ./my-mini-app \

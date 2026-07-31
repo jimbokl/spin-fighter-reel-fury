@@ -11,5 +11,9 @@
   "maxAudioBytes": 750000,
   "maxVideoBytes": 2500000,
   "maxWasmBytes": 500000,
+  "maxModernInitialBytes": 350000,
+  "maxLegacyInitialBytes": 500000,
+  "maxInitialCssBytes": 125000,
+  "maxEagerImageBytes": 600000,
   "maxTotalBytes": 3000000
 }

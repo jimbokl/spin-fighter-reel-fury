@@ -27,7 +27,7 @@
 <link rel="manifest" href="./site.webmanifest">
 <style>
 /* ═══════════════════════════════════════════════════════════
-   SPIN FIGHTER: REEL FURY — v2.8 «Cool Run»
+   SPIN FIGHTER: REEL FURY — v2.9 «Lean Strike»
    Тёмное неоновое казино · золото, дым и электричество
    ═══════════════════════════════════════════════════════════ */
 :root {
@@ -1392,7 +1392,7 @@ html[data-first-fight-step="3"] #spinBtn {
 </style>
 </head>
 <body>
-<div class="boot-shell" id="bootShell" role="status" aria-live="polite" data-build="2.8.0">
+<div class="boot-shell" id="bootShell" role="status" aria-live="polite" data-build="2.9.0">
   <div class="boot-card">
     <div class="boot-logo">Spin Fighter</div>
     <div class="boot-sub">Reel Fury</div>
@@ -1400,7 +1400,7 @@ html[data-first-fight-step="3"] #spinBtn {
     <div class="boot-message" id="bootMessage">Загружаю арену…</div>
     <div class="boot-help" id="bootHelp">Повтори запуск. Если ошибка вернётся — обнови Telegram и Android System WebView.</div>
     <button class="boot-retry" id="bootRetry" type="button">Повторить запуск</button>
-    <div class="boot-build">BUILD <span id="bootBuild">2.8.0</span></div>
+    <div class="boot-build">BUILD <span id="bootBuild">2.9.0</span></div>
   </div>
 </div>
 <script>
@@ -2612,9 +2612,11 @@ class ReelView {
     this.raf = null;
     this.liteCells = [];
     this.renderedCenter = null;
+    this.accessibleLabel = '';
     this.build();
   }
   build() {
+    this.stripEl.setAttribute('role', 'img');
     // На телефоне держим только пять соседних ячеек вместо длинной GPU-ленты:
     // 30 картинок на шесть барабанов вместо 144, без изменения RNG/вероятностей.
     if (LITE_EFFECTS) {
@@ -2629,7 +2631,7 @@ class ReelView {
         cell.setAttribute('aria-hidden', 'true');
         cell.appendChild(image);
         this.stripEl.appendChild(cell);
-        this.liteCells.push({ cell:cell, image:image });
+        this.liteCells.push({ cell:cell, image:image, family:'', asset:'' });
       }
       return;
     }
@@ -2650,8 +2652,10 @@ class ReelView {
     const top = SYMBOLS[this.strip[(centerIdx - 1 + this.len) % this.len]] || SYMBOLS.jab;
     const center = SYMBOLS[this.strip[centerIdx]] || SYMBOLS.jab;
     const bottom = SYMBOLS[this.strip[(centerIdx + 1) % this.len]] || SYMBOLS.jab;
-    this.stripEl.setAttribute('role', 'img');
-    this.stripEl.setAttribute('aria-label', `Сверху ${top.name}. На линии ${center.name}. Снизу ${bottom.name}.`);
+    const label = `Сверху ${top.name}. На линии ${center.name}. Снизу ${bottom.name}.`;
+    if (this.accessibleLabel === label) return;
+    this.accessibleLabel = label;
+    this.stripEl.setAttribute('aria-label', label);
   }
   renderLite(centerIdx) {
     if (this.renderedCenter === centerIdx) return;
@@ -2660,9 +2664,14 @@ class ReelView {
       const index = (centerIdx + slot - 2 + this.len) % this.len;
       const symbol = SYMBOLS[this.strip[index]] || SYMBOLS.jab;
       const entry = this.liteCells[slot];
-      entry.cell.className = `cell sym-${symbol.family}`;
-      entry.cell.title = `${symbol.name}: ${symbol.desc}`;
-      if (entry.image.getAttribute('src') !== symbol.asset) entry.image.src = symbol.asset;
+      if (entry.family !== symbol.family) {
+        entry.family = symbol.family;
+        entry.cell.className = `cell sym-${symbol.family}`;
+      }
+      if (entry.asset !== symbol.asset) {
+        entry.asset = symbol.asset;
+        entry.image.src = symbol.asset;
+      }
     }
     this.updateAccessibleLine(centerIdx);
   }
@@ -5589,7 +5598,7 @@ class Game {
 
 // Небольшой read-only контракт для smoke-тестов и проверки баланса.
 window.__SPIN_FIGHTER_V2__ = {
-  version:'2.8.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
+  version:'2.9.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
   enemies:ENEMY_ROSTER, loot:LOOT_ITEMS, rarities:RARITIES,
   resultIntelligence:RESULT_IQ, runCheckpoint:RUN_CHECKPOINT,
   campaign:{
@@ -5653,7 +5662,7 @@ function bootGame() {
     } catch (_) {}
     if (typeof window.__spinMarkReady === 'function') window.__spinMarkReady();
     Telemetry.track('game_ready', {
-      build:'2.8.0', boot_ms:bootMs,
+      build:'2.9.0', boot_ms:bootMs,
       recovered_boot:Boolean(recoveredBootError), boot_error:recoveredBootError
     });
   } catch (error) {

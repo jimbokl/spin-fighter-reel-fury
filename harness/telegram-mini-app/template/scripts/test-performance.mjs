@@ -90,6 +90,29 @@ function installPerformanceObserver(supportedEntryTypes, rejectedEntryTypes = []
   return instances;
 }
 
+function installIntersectionObserver() {
+  const instances = [];
+  function FakeIntersectionObserver(callback, options) {
+    this.callback = callback;
+    this.options = options || {};
+    this.targets = [];
+    this.disconnectCalls = 0;
+    instances.push(this);
+  }
+  FakeIntersectionObserver.prototype.observe = function (target) {
+    this.targets.push(target);
+  };
+  FakeIntersectionObserver.prototype.disconnect = function () {
+    this.targets = [];
+    this.disconnectCalls += 1;
+  };
+  FakeIntersectionObserver.prototype.deliver = function (entries) {
+    this.callback(entries.slice(), this);
+  };
+  fakeWindow.IntersectionObserver = FakeIntersectionObserver;
+  return instances;
+}
+
 globalThis.window = fakeWindow;
 globalThis.document = fakeDocument;
 Object.defineProperty(globalThis, 'navigator', {
@@ -276,6 +299,73 @@ activeTaskB.destroy();
 assert.equal(timers.size, 0);
 activityController.destroy();
 assert.equal(resourcePauses, 2, 'Destroy must pause live registered resources');
+
+const intersectionObservers = installIntersectionObserver();
+let viewportPauses = 0;
+let viewportResumes = 0;
+const viewportElement = { id: 'expensive-scene' };
+const viewportController = createPerformanceController({ performanceMode: 'balanced' });
+viewportController.init();
+const unregisterViewport = viewportController.registerViewportResource(
+  viewportElement,
+  {
+    pause() { viewportPauses += 1; },
+    resume() { viewportResumes += 1; }
+  },
+  { rootMargin: '120px' }
+);
+assert.equal(intersectionObservers.length, 1, 'Viewport resources need a visibility observer');
+const viewportObserver = intersectionObservers[0];
+assert.deepEqual(viewportObserver.targets, [viewportElement]);
+assert.equal(viewportObserver.options.rootMargin, '120px');
+assert.equal(viewportPauses, 1, 'A viewport resource must stay paused until its first visible sample');
+assert.equal(viewportResumes, 0);
+
+viewportObserver.deliver([{ target: viewportElement, isIntersecting: true, intersectionRatio: 1 }]);
+assert.equal(viewportResumes, 1, 'A visible viewport resource must resume once');
+viewportObserver.deliver([{ target: viewportElement, isIntersecting: true, intersectionRatio: 1 }]);
+assert.equal(viewportResumes, 1, 'Repeated visible samples must not duplicate resume work');
+viewportObserver.deliver([{ target: viewportElement, isIntersecting: false, intersectionRatio: 0 }]);
+assert.equal(viewportPauses, 2, 'An offscreen viewport resource must pause immediately');
+
+viewportObserver.deliver([{ target: viewportElement, isIntersecting: true, intersectionRatio: 1 }]);
+viewportController.setTelegramActive(false);
+assert.equal(viewportPauses, 3, 'Telegram deactivation must pause a visible viewport resource');
+viewportObserver.deliver([{ target: viewportElement, isIntersecting: false, intersectionRatio: 0 }]);
+viewportObserver.deliver([{ target: viewportElement, isIntersecting: true, intersectionRatio: 1 }]);
+assert.equal(viewportResumes, 2, 'Visibility changes while inactive must not wake the resource');
+viewportController.setTelegramActive(true);
+assert.equal(viewportResumes, 3, 'Activation may resume only the currently visible resource');
+unregisterViewport();
+assert.equal(viewportPauses, 4, 'Unregister must leave an active viewport resource paused');
+assert.equal(viewportObserver.disconnectCalls, 1, 'Unregister must disconnect IntersectionObserver');
+const autoCleanupElement = { id: 'auto-cleanup-scene' };
+viewportController.registerViewportResource(autoCleanupElement, {
+  pause() { viewportPauses += 1; },
+  resume() { viewportResumes += 1; }
+});
+const autoCleanupObserver = intersectionObservers[1];
+autoCleanupObserver.deliver([{ target: autoCleanupElement, isIntersecting: true, intersectionRatio: 1 }]);
+viewportController.destroy();
+assert.equal(autoCleanupObserver.disconnectCalls, 1, 'Controller destroy must disconnect viewport observers');
+assert.equal(viewportPauses, 6, 'Controller destroy must leave its viewport resource paused');
+
+delete fakeWindow.IntersectionObserver;
+let fallbackPauses = 0;
+let fallbackResumes = 0;
+const viewportFallbackController = createPerformanceController({ performanceMode: 'balanced' });
+viewportFallbackController.init();
+const unregisterViewportFallback = viewportFallbackController.registerViewportResource(
+  viewportElement,
+  {
+    pause() { fallbackPauses += 1; },
+    resume() { fallbackResumes += 1; }
+  }
+);
+assert.equal(fallbackResumes, 1, 'Old WebViews without IntersectionObserver must fail open');
+unregisterViewportFallback();
+assert.equal(fallbackPauses, 1, 'Fallback viewport resources still need deterministic cleanup');
+viewportFallbackController.destroy();
 
 let audioResumes = 0;
 let audioSuspends = 0;

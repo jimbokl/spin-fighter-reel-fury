@@ -63,6 +63,32 @@ audioResource.destroy();
 
 Если приложение стартует muted, вообще не создавайте `AudioContext` до первого включения звука. Для video, WebSocket/WebRTC, Worker, canvas, а также Telegram Accelerometer, DeviceOrientation и Gyroscope используйте общий `registerActivityResource({pause, resume})`.
 
+### Offscreen video, canvas и сцены
+
+Активный Mini App всё ещё может тратить CPU/GPU на контент ниже экрана. WebKit
+рекомендует запускать непрерывную анимацию только когда она видима. Для этого
+объединяйте page/Telegram lifecycle и `IntersectionObserver` одним helper:
+
+```js
+var unregisterScene = window.TelegramMiniAppHarness.performance.registerViewportResource(
+  document.getElementById('animatedScene'),
+  {
+    resume: function () { sceneLoop.start(); },
+    pause: function () { sceneLoop.stop(); }
+  },
+  { rootMargin: '80px' }
+);
+
+// При окончательном удалении элемента:
+unregisterScene();
+```
+
+При доступном `IntersectionObserver` ресурс остаётся paused до первого видимого
+sample. `deactivated`, hidden, `pagehide` и freeze всегда сильнее пересечения:
+изменение visibility в background не разбудит ресурс. В старом WebView без API
+helper fail-open вызывает `resume()`, сохраняя функциональность. `unregisterScene()`
+и `performance.destroy()` ставят ресурс на паузу и отключают observer.
+
 ### Adaptive heat/jank guard
 
 Controller feature-detects `PerformanceObserver`, предпочитает записи `long-animation-frame` и использует `longtask` как fallback. По умолчанию три записи со строго `duration > 50` мс за 10 секунд переводят `auto` или `balanced` controller в `low`. Записи во время hidden/deactivated/pagehide/freeze не учитываются, а observer на паузе отключается. Если API или оба entry type отсутствуют, guard остаётся inert и не ломает старый WebView.
@@ -108,12 +134,15 @@ window.TelegramMiniAppHarness.performance.setMode('auto'); // снова авт�
 - Анимируйте преимущественно `transform` и `opacity`. Не держите постоянный `will-change` на множестве элементов.
 - Отключайте большие blur/filter/backdrop-filter, тени и particles в low profile.
 - Для canvas рисуйте только при изменениях, ограничивайте DPR и количество объектов; не держите пустой цикл.
+- Для offscreen video/canvas/анимаций используйте `registerViewportResource()`; `display:none` сам по себе не гарантирует остановку вашего JavaScript.
 - Делите JavaScript-задачи, приближающиеся к 50 мс, через `await performance.yieldToMain()` или Worker.
 - Указывайте `width`, `height` и `alt` у `<img>`; hero загружайте eager, offscreen media — lazy.
+- У literal `<img>` явно задавайте `loading` и `decoding`; не сочетайте `loading="lazy"` с `fetchpriority="high"`. Для `<audio>/<video>` задавайте `preload="none"` или `metadata`.
 - Не используйте один тяжёлый 512px PNG одновременно как favicon и стартовую manifest-иконку. Браузер может запросить оба объявления при cold start: держите отдельный маленький favicon и лёгкую manifest-иконку первой в `icons`.
 - Версионируйте статические asset URL и кэшируйте immutable-файлы; не делайте периодические запросы ради «проверки обновлений».
 - На inactive CSS-анимации должны останавливаться селектором `html[data-app-active="false"]`.
 - Не увеличивайте `performance-budget.json`, не разобрав причину превышения. Отдельно ограничены favicon, Apple touch icon, manifest icons, image, font, audio, video и WASM.
+- Проверяйте modern и legacy initial request paths отдельно: пользователь загружает только один из них, а сумма обоих одновременно скрывает реальную цену cold start. Harness отдельно ограничивает initial CSS и eager images.
 - Перед изменением adaptive count/window воспроизводите один и тот же активный сценарий; background-записи guard намеренно игнорирует.
 
 ## Проверка на реальном телефоне
@@ -137,6 +166,7 @@ Telegram описывает remote inspection через `chrome://inspect` на
 - [Chrome: Page Lifecycle API](https://developer.chrome.com/docs/web-platform/page-lifecycle-api)
 - [W3C: Long Animation Frames API](https://w3c.github.io/long-animation-frames/)
 - [WebKit: How Web Content Can Affect Power Usage](https://webkit.org/blog/8970/how-web-content-can-affect-power-usage/)
+- [MDN: IntersectionObserver](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver)
 - [web.dev: animation performance](https://web.dev/articles/animations-guide)
 - [web.dev: optimize long tasks](https://web.dev/articles/optimize-long-tasks)
 - [MDN: optimizing canvas](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas)

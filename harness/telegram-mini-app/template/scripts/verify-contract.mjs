@@ -274,6 +274,9 @@ function assertPerformanceContract(root, corpus, indexHtml, sourceMode) {
     assert.match(moduleSource, /export function createPerformanceController\s*\(/, 'Missing performance controller');
     assert.match(moduleSource, /createActiveTask\s*\(/, 'Missing lifecycle-aware periodic task scheduler');
     assert.match(moduleSource, /registerActivityResource\s*\(/, 'Missing media/network resource lifecycle registry');
+    assert.match(moduleSource, /registerViewportResource\s*\(/, 'Missing viewport-aware resource lifecycle registry');
+    assert.match(moduleSource, /window\.IntersectionObserver/, 'Viewport resources need feature-detected IntersectionObserver');
+    assert.match(moduleSource, /observer\.disconnect\s*\(/, 'Viewport resources need an explicit observer cleanup path');
     assert.match(moduleSource, /registerAudioContext\s*\(/, 'Missing lifecycle-aware muted AudioContext registry');
     assert.match(moduleSource, /window\.PerformanceObserver/, 'Missing feature-detected adaptive jank observer');
     assert.match(moduleSource, /long-animation-frame/, 'Adaptive guard must prefer long-animation-frame entries');
@@ -337,6 +340,7 @@ function assertPerformanceContract(root, corpus, indexHtml, sourceMode) {
   assert.match(corpus, /long-animation-frame/, 'Missing long-animation-frame adaptive guard');
   assert.match(corpus, /longtask/, 'Missing longtask adaptive fallback');
   assert.match(corpus, /registerAudioContext/, 'Missing muted AudioContext lifecycle helper');
+  assert.match(corpus, /registerViewportResource/, 'Missing viewport-aware resource lifecycle helper');
   assert.match(corpus, /\.scheduler/, 'Missing progressive browser scheduler detection');
   assert.match(corpus, /\.yield/, 'Missing progressive scheduler.yield support');
   assert.match(corpus, /setTimeout/, 'Missing old-WebView scheduling fallback');
@@ -347,9 +351,20 @@ function assertPerformanceContract(root, corpus, indexHtml, sourceMode) {
     assert.match(tag, /\balt\s*=\s*['"][^'"]*['"]/i, `Image is missing alt text: ${tag}`);
     assert.match(tag, /\bwidth\s*=\s*['"]?\d+/i, `Image is missing an intrinsic width: ${tag}`);
     assert.match(tag, /\bheight\s*=\s*['"]?\d+/i, `Image is missing an intrinsic height: ${tag}`);
+    assert.match(tag, /\bloading\s*=\s*['"](?:eager|lazy)['"]/i, `Image needs an explicit loading policy: ${tag}`);
+    assert.match(tag, /\bdecoding\s*=\s*['"](?:async|sync|auto)['"]/i, `Image needs an explicit decoding policy: ${tag}`);
+    assert.ok(
+      !(htmlAttribute(tag, 'loading').toLowerCase() === 'lazy' && htmlAttribute(tag, 'fetchpriority').toLowerCase() === 'high'),
+      `A lazy image cannot also have high fetch priority: ${tag}`
+    );
   }
   for (const match of indexHtml.matchAll(/<(?:audio|video)\b[^>]*>/gi)) {
     const tag = match[0];
+    assert.match(
+      tag,
+      /\bpreload\s*=\s*['"](?:none|metadata)['"]/i,
+      `Media needs a conservative preload policy: ${tag}`
+    );
     if (/\bautoplay\b/i.test(tag)) {
       assert.match(tag, /\bmuted\b/i, `Autoplay media must be muted: ${tag}`);
       assert.match(tag, /\bplaysinline\b/i, `Autoplay media must be inline: ${tag}`);
@@ -377,6 +392,10 @@ function readPerformanceBudget(root) {
     'maxAudioBytes',
     'maxVideoBytes',
     'maxWasmBytes',
+    'maxModernInitialBytes',
+    'maxLegacyInitialBytes',
+    'maxInitialCssBytes',
+    'maxEagerImageBytes',
     'maxTotalBytes'
   ]) {
     assert.ok(Number.isFinite(budget[key]) && budget[key] > 0, `Invalid performance budget: ${key}`);
@@ -397,6 +416,86 @@ function referencedLocalFile(root, baseDirectory, raw) {
   assert.ok(isInside(root, target), `Icon reference escapes the Pages artifact: ${raw}`);
   assert.ok(existsSync(target), `Referenced icon is missing: ${raw}`);
   return target;
+}
+
+function assertInitialRequestBudget(root, indexHtml, budget) {
+  const modern = new Set();
+  const legacy = new Set();
+  const styles = new Set();
+  const eagerImages = new Set();
+
+  function add(targets, raw) {
+    const path = referencedLocalFile(root, root, raw);
+    if (!path) return null;
+    for (const target of targets) target.add(path);
+    return path;
+  }
+
+  for (const match of indexHtml.matchAll(/<script\b[^>]*>/gi)) {
+    const tag = match[0];
+    const source = htmlAttribute(tag, 'src');
+    const legacySource = htmlAttribute(tag, 'data-src');
+    if (/\bnomodule\b/i.test(tag)) {
+      add([legacy], source);
+      add([legacy], legacySource);
+    } else if (htmlAttribute(tag, 'type').toLowerCase() === 'module') {
+      add([modern], source);
+    } else {
+      add([modern, legacy], source);
+    }
+  }
+
+  for (const match of indexHtml.matchAll(/<link\b[^>]*>/gi)) {
+    const tag = match[0];
+    const relations = htmlAttribute(tag, 'rel').toLowerCase().split(/\s+/).filter(Boolean);
+    const href = htmlAttribute(tag, 'href');
+    if (relations.includes('stylesheet')) {
+      const path = add([modern, legacy], href);
+      if (path) styles.add(path);
+    }
+    if (relations.includes('modulepreload')) add([modern], href);
+    if (relations.includes('icon') || relations.includes('apple-touch-icon')) {
+      add([modern, legacy], href);
+    }
+  }
+
+  for (const match of indexHtml.matchAll(/<img\b[^>]*>/gi)) {
+    const tag = match[0];
+    if (htmlAttribute(tag, 'loading').toLowerCase() === 'lazy') continue;
+    const path = add([modern, legacy], htmlAttribute(tag, 'src'));
+    if (path) eagerImages.add(path);
+  }
+
+  function total(paths) {
+    let bytes = 0;
+    for (const path of paths) bytes += statSync(path).size;
+    return bytes;
+  }
+
+  const htmlBytes = Buffer.byteLength(indexHtml);
+  const initial = {
+    modern: htmlBytes + total(modern),
+    legacy: htmlBytes + total(legacy),
+    css: total(styles),
+    eagerImages: total(eagerImages)
+  };
+  assert.ok(
+    initial.modern <= budget.maxModernInitialBytes,
+    `Modern initial request path exceeds maxModernInitialBytes (${initial.modern} > ${budget.maxModernInitialBytes})`
+  );
+  assert.ok(
+    initial.legacy <= budget.maxLegacyInitialBytes,
+    `Legacy initial request path exceeds maxLegacyInitialBytes (${initial.legacy} > ${budget.maxLegacyInitialBytes})`
+  );
+  assert.ok(
+    initial.css <= budget.maxInitialCssBytes,
+    `Initial CSS exceeds maxInitialCssBytes (${initial.css} > ${budget.maxInitialCssBytes})`
+  );
+  assert.ok(
+    initial.eagerImages <= budget.maxEagerImageBytes,
+    `Eager images exceed maxEagerImageBytes (${initial.eagerImages} > ${budget.maxEagerImageBytes})`
+  );
+  return initial;
 }
 
 function assertIconPerformanceBudget(root, indexHtml, budget) {
@@ -474,6 +573,7 @@ function assertPerformanceBudget(root, files, indexHtml) {
   assert.ok(totals.images <= budget.maxTotalImageBytes, `Images exceed budget (${totals.images} > ${budget.maxTotalImageBytes})`);
   assert.ok(totals.total <= budget.maxTotalBytes, `Artifact exceeds budget (${totals.total} > ${budget.maxTotalBytes})`);
   totals.icons = assertIconPerformanceBudget(root, indexHtml, budget);
+  totals.initial = assertInitialRequestBudget(root, indexHtml, budget);
   return totals;
 }
 
@@ -494,7 +594,14 @@ function isRemoteOrInline(value) {
 function assertPagesRelativeReferences(files, root, checkExistence) {
   for (const file of files) {
     for (const raw of referenceValues(file.text)) {
-      if (!raw || isRemoteOrInline(raw)) continue;
+      if (!raw) continue;
+      assert.ok(!/^http:\/\//i.test(raw), `Production reference must use HTTPS: ${raw}`);
+      assert.ok(!/^\/\//.test(raw), `Scheme-relative production reference is forbidden: ${raw}`);
+      assert.ok(
+        !/^https:\/\/(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)(?::|\/|$)/i.test(raw),
+        `Loopback production reference is forbidden: ${raw}`
+      );
+      if (isRemoteOrInline(raw)) continue;
       assert.ok(!raw.startsWith('/'), `Root-relative reference breaks GitHub Pages: ${raw}`);
 
       const clean = raw.split(/[?#]/)[0];

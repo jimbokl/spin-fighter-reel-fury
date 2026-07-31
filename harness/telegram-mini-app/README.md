@@ -58,6 +58,7 @@ npm run verify
 - управляет Web Audio через `registerAudioContext()`: muted context не возобновляется, lifecycle всегда ставит enabled context на паузу;
 - feature-detects `PerformanceObserver` и защёлкивает перегруженный `auto`/`balanced` controller в low profile;
 - синхронно ставит на паузу video/socket/worker/sensors через `registerActivityResource()`;
+- не запускает offscreen video/canvas/анимации до первого видимого `IntersectionObserver`-sample через `registerViewportResource()`;
 - позволяет включить пользовательский battery saver через `setMode('low')` без перезагрузки;
 - предоставляет `yieldToMain()` с `scheduler.yield()` и fallback для старых WebView.
 
@@ -79,6 +80,27 @@ loop.stop();
 // При удалении компонента:
 loop.destroy();
 ```
+
+Дорогой canvas, video или декоративную сцену, которая может уйти за пределы
+экрана, подключайте к двойному lifecycle + visibility guard:
+
+```js
+var stopWatching = window.TelegramMiniAppHarness.performance.registerViewportResource(
+  sceneElement,
+  {
+    resume: function () { scene.play(); },
+    pause: function () { scene.pause(); }
+  },
+  { rootMargin: '80px' }
+);
+
+// При окончательном удалении сцены:
+stopWatching();
+```
+
+Если `IntersectionObserver` недоступен, helper fail-open сохраняет функциональность.
+При наличии API ресурс остаётся paused до первого видимого sample, не просыпается
+во время Telegram `deactivated` и гарантированно отключает observer при cleanup.
 
 Web Audio регистрируйте после user gesture и включайте явно:
 
@@ -112,13 +134,16 @@ adaptiveJankCount: 3,       // 1..20
 adaptiveJankWindowMs: 10000 // 1000..60000
 ```
 
-Лимиты сборки находятся в `performance-budget.json`. Начальные значения: JavaScript 250 KB, CSS 125 KB, одна картинка 450 KB, все картинки 1.8 MB, favicon 16 KB, Apple touch icon 64 KB, каждая manifest icon 128 KB, font 180 KB, audio 750 KB, video 2.5 MB, WASM 500 KB, весь runtime без source maps 3 MB. Они относятся к локальным файлам `dist`; удалённые CDN-ассеты проверяйте отдельно. Меняйте лимиты осознанно: проверка должна падать при случайном попадании тяжёлого ассета, а не молча пропускать регрессию.
+Лимиты сборки находятся в `performance-budget.json`. Начальные значения: JavaScript 250 KB, CSS 125 KB, одна картинка 450 KB, все картинки 1.8 MB, favicon 16 KB, Apple touch icon 64 KB, каждая manifest icon 128 KB, font 180 KB, audio 750 KB, video 2.5 MB, WASM 500 KB, весь runtime без source maps 3 MB. Отдельно считаются взаимоисключающие cold-start пути: modern до 350 KB и legacy до 500 KB, initial CSS до 125 KB и eager-картинки до 600 KB. Они относятся к локальным файлам `dist`; удалённые CDN-ассеты проверяйте отдельно. Меняйте лимиты осознанно: проверка должна падать при случайном попадании тяжёлого ассета, а не молча пропускать регрессию.
+
+Source/dist contract требует у literal `<img>` явные `width`, `height`, `alt`, `loading` и `decoding`, запрещает конфликт `loading="lazy"` + `fetchpriority="high"`, а у `<audio>/<video>` требует консервативный `preload="none"` или `metadata`. Hero/LCP-картинка должна быть `loading="eager"`; изображения ниже экрана — `loading="lazy"`.
 
 30 FPS для `LOW`, adaptive count/window, защёлкивание low, hardware thresholds, запрет `setInterval` в starter и конкретные bundle budgets — политика этого harness, а не численные требования Telegram. Официальные рекомендации дают сигналы адаптации и советуют плавный интерфейс; выбранные здесь консервативные defaults уменьшают нагрев игры и могут быть ужесточены под продукт.
 
 Практические правила:
 
 - останавливайте audio/video, polling, timers, WebSocket, WebRTC, canvas и Telegram Accelerometer/DeviceOrientation/Gyroscope одновременно с lifecycle-паузой;
+- для offscreen media/canvas используйте `registerViewportResource()`, чтобы активный, но невидимый экран не расходовал CPU/GPU;
 - анимируйте преимущественно `transform` и `opacity`; blur, большие тени и particles отключайте в low profile;
 - не ставьте `will-change` на десятки элементов постоянно;
 - указывайте `width`, `height` и `alt` для каждого `<img>`;

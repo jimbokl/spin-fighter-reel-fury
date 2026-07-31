@@ -20,8 +20,8 @@ function idsIn(section) {
   return [...section.matchAll(/\bid:'([^']+)'/g)].map(match => match[1]);
 }
 
-assert.match(source, /version:'2\.8\.0'/, 'v2.8.0 runtime contract is missing');
-assert.match(source, /id="bootShell" role="status" aria-live="polite" data-build="2\.8\.0"/, 'Independent boot surface is missing');
+assert.match(source, /version:'2\.9\.0'/, 'v2.9.0 runtime contract is missing');
+assert.match(source, /id="bootShell" role="status" aria-live="polite" data-build="2\.9\.0"/, 'Independent boot surface is missing');
 assert.match(source, /<script type="module">\s*\/\/ ═+\s*\/\/  SPIN FIGHTER:/, 'The game engine must be transformed by Vite');
 assert.match(source, /document\.readyState === 'loading'[\s\S]+DOMContentLoaded[\s\S]+else bootGame\(\)/, 'Late legacy bundles must boot after DOMContentLoaded');
 assert.match(source, /recovered_boot:Boolean\(recoveredBootError\)/, 'Recovered boot failures must reach local telemetry');
@@ -116,6 +116,10 @@ assert.match(source, /getHoldLimit\(\) \{ return this\.stance === 'technique' \?
 assert.match(source, /for \(let rep = 0; rep < 2; rep\+\+\)/, 'Reel DOM must stay at two seamless copies');
 assert.match(source, /const MotionFrame =/, 'Shared reel animation scheduler is missing');
 assert.match(source, /slot < 5/, 'Mobile reel window must stay at five cells');
+assert.match(source, /this\.stripEl\.setAttribute\('role', 'img'\)/, 'Reel role must be assigned once during build');
+assert.match(source, /if \(this\.accessibleLabel === label\) return;/, 'Unchanged reel accessibility labels must not rewrite the DOM');
+assert.match(source, /entry\.family !== symbol\.family/, 'Lite reels must skip unchanged class writes');
+assert.match(source, /entry\.asset !== symbol\.asset/, 'Lite reels must skip unchanged image source writes');
 assert.match(source, /\.stance-row \{\s*display:grid; grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/, 'Compact stance controls must use a bounded five-column grid');
 assert.match(source, /\.stance-row \.btn-ultimate \{[^}]*font-size:\.6875rem;/, 'Compact ULT control must respect the 11px text floor');
 assert.match(source, /\.reel-control-row \{\s*display:grid; grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/, 'Compact reel controls must use a bounded six-column grid');
@@ -141,7 +145,7 @@ assert.match(source, /id="introRoute"/, 'Intro must expose the six-fight route')
 assert.match(source, /Цель:<\/b> победи 6 бойцов\. Поражение завершает забег\./, 'Intro must state the run contract');
 assert.match(source, /src="\.\/product-flow\.js"/, 'Product-flow helper must load before the game engine');
 assert.match(productFlowSource, /firstFightCoachStep/, 'Contextual first-fight coach state is missing');
-assert.match(productFlowSource, /schemaVersion:3/, 'Profile migration must persist the v2.8 onboarding state');
+assert.match(productFlowSource, /schemaVersion:3/, 'Profile migration must persist the contextual onboarding state');
 assert.match(source, /data-first-fight-step/, 'Contextual coach must highlight the current control');
 assert.doesNotMatch(source, /setTimeout\(\(\) => this\.openGuide\('first_run'\)/, 'The dense guide must not interrupt first-run play');
 

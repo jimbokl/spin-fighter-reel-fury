@@ -125,6 +125,40 @@ try {
   run(process.execPath, ['scripts/test-performance.mjs'], { cwd: output });
   run(process.execPath, ['scripts/test-bridge.mjs'], { cwd: output });
 
+  const generatedIndexPath = resolve(output, 'index.html');
+  const generatedIndex = readFileSync(generatedIndexPath, 'utf8');
+
+  function assertSourceMarkupFailure(markup, pattern, message) {
+    writeFileSync(generatedIndexPath, generatedIndex.replace('</main>', `${markup}\n</main>`));
+    const failure = run(process.execPath, ['scripts/verify-source.mjs'], {
+      cwd: output,
+      expectFailure: true
+    });
+    assert.match(failure.stderr, pattern, message);
+    writeFileSync(generatedIndexPath, generatedIndex);
+  }
+
+  assertSourceMarkupFailure(
+    '<img src="./policy-test.png" width="20" height="20" alt="Test">',
+    /explicit loading policy/,
+    'Source verifier did not reject an image without loading/decoding policy'
+  );
+  assertSourceMarkupFailure(
+    '<img src="./policy-test.png" width="20" height="20" alt="Test" loading="lazy" decoding="async" fetchpriority="high">',
+    /lazy image cannot also have high fetch priority/,
+    'Source verifier did not reject lazy plus high-priority image loading'
+  );
+  assertSourceMarkupFailure(
+    '<video src="./policy-test.mp4"></video>',
+    /conservative preload policy/,
+    'Source verifier did not reject media without a conservative preload policy'
+  );
+  assertSourceMarkupFailure(
+    '<img src="http://cdn.example.test/policy-test.png" width="20" height="20" alt="Test" loading="lazy" decoding="async">',
+    /must use HTTPS/,
+    'Source verifier did not reject a mixed-content asset reference'
+  );
+
   const packageJsonPath = resolve(output, 'package.json');
   assert.ok(existsSync(packageJsonPath), 'Generated project is missing package.json');
   const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
@@ -167,6 +201,8 @@ try {
     );
 
     const budget = JSON.parse(readFileSync(resolve(output, 'performance-budget.json'), 'utf8'));
+    const budgetPath = resolve(output, 'performance-budget.json');
+    const originalBudgetText = readFileSync(budgetPath, 'utf8');
     const distHtmlPath = resolve(output, 'dist', 'index.html');
 
     function assertHtmlIconBudget(fileName, budgetKey, relation) {
@@ -246,6 +282,41 @@ try {
       'Dist verifier did not explain the WASM budget failure'
     );
     rmSync(oversizedWasm);
+
+    function assertInitialPathBudget(fileName, relationMarkup, budgetKey) {
+      const testPath = resolve(output, 'dist', fileName);
+      const bytes = budget[budgetKey] + 1;
+      writeFileSync(testPath, Buffer.alloc(bytes));
+      writeFileSync(distHtmlPath, distHtml.replace('</head>', `${relationMarkup}\n</head>`));
+      writeFileSync(budgetPath, JSON.stringify({
+        ...budget,
+        maxJavaScriptBytes: Math.max(budget.maxJavaScriptBytes, bytes * 2),
+        maxTotalBytes: Math.max(budget.maxTotalBytes, bytes * 3)
+      }));
+      const failure = run(process.execPath, ['scripts/verify-dist.mjs', 'dist'], {
+        cwd: output,
+        expectFailure: true
+      });
+      assert.match(
+        failure.stderr,
+        new RegExp(`exceeds ${budgetKey}`),
+        `Dist verifier did not explain the ${budgetKey} failure`
+      );
+      writeFileSync(distHtmlPath, distHtml);
+      writeFileSync(budgetPath, originalBudgetText);
+      rmSync(testPath);
+    }
+
+    assertInitialPathBudget(
+      'oversized-modern-initial.js',
+      '<link rel="modulepreload" href="./oversized-modern-initial.js">',
+      'maxModernInitialBytes'
+    );
+    assertInitialPathBudget(
+      'oversized-legacy-initial.js',
+      '<script nomodule src="./oversized-legacy-initial.js"></script>',
+      'maxLegacyInitialBytes'
+    );
   } else {
     console.log('Build smoke skipped: install repository dependencies to exercise the dist verifier.');
   }

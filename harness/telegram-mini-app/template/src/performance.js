@@ -152,6 +152,7 @@ export function createPerformanceController(options) {
   var tasks = [];
   var activeTasks = [];
   var resources = [];
+  var viewportCleanups = [];
   var telegramActive = true;
   var pageSuspended = false;
   var modeOverride = '';
@@ -698,6 +699,9 @@ export function createPerformanceController(options) {
     applyRootState();
     notify();
     syncResources(false);
+    var viewportQueue = viewportCleanups.slice();
+    viewportCleanups = [];
+    for (index = 0; index < viewportQueue.length; index += 1) viewportQueue[index]();
     for (index = 0; index < tasks.length; index += 1) {
       tasks[index].running = false;
       tasks[index].destroyed = true;
@@ -870,6 +874,84 @@ export function createPerformanceController(options) {
     };
   }
 
+  function registerViewportResource(element, resource, viewportOptions) {
+    if (destroyed) throw new Error('Performance controller is destroyed');
+    if (!element) throw new TypeError('registerViewportResource requires an element');
+    var target = resource || {};
+    if (!isFunction(target.pause) && !isFunction(target.resume)) {
+      throw new TypeError('registerViewportResource requires pause and/or resume');
+    }
+    var Observer = window.IntersectionObserver;
+    var observer = null;
+    var disposed = false;
+    var targetActive = null;
+    // If IntersectionObserver exists, wait for its first sample before waking
+    // video, canvas or another expensive offscreen resource.
+    var visible = !isFunction(Observer);
+
+    function syncTarget(active) {
+      var next = active === true;
+      if (disposed || targetActive === next) return;
+      targetActive = next;
+      try {
+        var result = null;
+        if (next && target.resume) result = target.resume(frameState);
+        if (!next && target.pause) result = target.pause(frameState);
+        if (result && isFunction(result.then)) result.then(null, reportActiveTaskError);
+      } catch (error) {
+        reportActiveTaskError(error);
+      }
+    }
+
+    var unregisterActivity = registerActivityResource({
+      pause: function () { syncTarget(false); },
+      resume: function () { syncTarget(visible); }
+    });
+
+    function handleIntersection(entries) {
+      if (disposed) return;
+      var nextVisible = false;
+      var index;
+      for (index = 0; index < entries.length; index += 1) {
+        var entry = entries[index] || {};
+        if (entry.target && entry.target !== element) continue;
+        if (entry.isIntersecting === true || finiteNumber(entry.intersectionRatio, 0) > 0) {
+          nextVisible = true;
+          break;
+        }
+      }
+      if (nextVisible === visible) return;
+      visible = nextVisible;
+      if (state.active) syncTarget(visible);
+    }
+
+    if (isFunction(Observer)) {
+      try {
+        observer = new Observer(handleIntersection, viewportOptions || {});
+        observer.observe(element);
+      } catch (error) {
+        if (observer && isFunction(observer.disconnect)) observer.disconnect();
+        observer = null;
+        visible = true;
+        if (state.active) syncTarget(true);
+      }
+    }
+
+    function cleanup() {
+      if (disposed) return;
+      if (observer && isFunction(observer.disconnect)) observer.disconnect();
+      observer = null;
+      syncTarget(false);
+      unregisterActivity();
+      disposed = true;
+      var index = viewportCleanups.indexOf(cleanup);
+      if (index >= 0) viewportCleanups.splice(index, 1);
+    }
+
+    viewportCleanups.push(cleanup);
+    return cleanup;
+  }
+
   function registerAudioContext(audioContext, audioOptions) {
     if (destroyed) throw new Error('Performance controller is destroyed');
     if (!audioContext || !isFunction(audioContext.suspend) || !isFunction(audioContext.resume)) {
@@ -959,6 +1041,7 @@ export function createPerformanceController(options) {
     createFrameLoop: createFrameLoop,
     createActiveTask: createActiveTask,
     registerActivityResource: registerActivityResource,
+    registerViewportResource: registerViewportResource,
     registerAudioContext: registerAudioContext,
     yieldToMain: yieldToMain
   };
