@@ -13,8 +13,9 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "verify:source": "node scripts/verify-source.mjs",
+    "verify:result": "node scripts/verify-result-intelligence.mjs",
     "verify:dist": "node scripts/verify-dist.mjs",
-    "verify:app": "npm run verify:source && npm run build && npm run verify:dist",
+    "verify:app": "npm run verify:source && npm run verify:result && npm run build && npm run verify:dist",
     "verify:harness": "node harness/telegram-mini-app/test-harness.mjs",
     "verify": "npm run verify:app && npm run verify:harness"
   },

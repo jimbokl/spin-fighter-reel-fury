@@ -26,7 +26,7 @@
 <link rel="manifest" href="./site.webmanifest">
 <style>
 /* ═══════════════════════════════════════════════════════════
-   SPIN FIGHTER: REEL FURY — v2.2 «Collision Forecast»
+   SPIN FIGHTER: REEL FURY — v2.3 «Fight IQ»
    Тёмное неоновое казино · золото, дым и электричество
    ═══════════════════════════════════════════════════════════ */
 :root {
@@ -825,6 +825,32 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
 .stat-card .sl { font-size:.55rem; color:var(--text-faint); text-transform:uppercase; letter-spacing:.14em; margin-top:3px; }
 .result-overlay .btn-spin { margin-left:0; padding:10px 36px; animation: titleIn .7s var(--ease-out) .5s both; }
 
+/* ── Персональный разбор боя ───────────────────────── */
+.fight-coach {
+  width:100%; max-width:670px; margin:0 auto 10px; padding:9px;
+  border:1px solid rgba(51,220,234,.20); border-radius:13px;
+  background:linear-gradient(150deg,rgba(25,21,37,.96),rgba(10,8,16,.96));
+  animation:titleIn .55s var(--ease-out) .18s both;
+}
+.fight-coach[hidden] { display:none; }
+.coach-heading {
+  margin-bottom:7px; color:#7ee8ef; font-size:.56rem; font-weight:900;
+  letter-spacing:.16em; text-align:center; text-transform:uppercase;
+}
+.coach-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.coach-card {
+  min-width:0; padding:8px 9px; border:1px solid rgba(255,255,255,.09); border-radius:10px;
+  background:rgba(255,255,255,.035);
+}
+.coach-card.danger { border-color:rgba(255,79,69,.35); background:rgba(255,79,69,.07); }
+.coach-card.opportunity { border-color:rgba(232,193,99,.32); background:rgba(232,193,99,.06); }
+.coach-card.warning { border-color:rgba(232,193,99,.32); background:rgba(232,193,99,.06); }
+.coach-card.info { border-color:rgba(51,220,234,.30); background:rgba(51,220,234,.055); }
+.coach-card.neutral { border-color:rgba(180,170,195,.20); background:rgba(255,255,255,.025); }
+.coach-kicker { color:var(--text-faint); font-size:.45rem; font-weight:900; letter-spacing:.13em; text-transform:uppercase; }
+.coach-title { margin-top:3px; color:#fff3cc; font-size:.67rem; font-weight:900; line-height:1.15; }
+.coach-body { margin-top:4px; color:var(--text-dim); font-size:.54rem; line-height:1.38; }
+
 /* ── Лут и снаряжение ─────────────────────────────── */
 .loot-panel { width:100%; max-width:670px; margin:0 auto 12px; animation:titleIn .55s var(--ease-out) .2s both; }
 .loot-panel[hidden] { display:none; }
@@ -845,6 +871,16 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
 .loot-rarity { font-size:.48rem; color:var(--rarity); text-transform:uppercase; letter-spacing:.12em; }
 .loot-name { margin-top:2px; font-size:.7rem; font-weight:800; line-height:1.15; }
 .loot-desc { clear:both; padding-top:3px; color:var(--text-dim); font-size:.56rem; line-height:1.35; }
+.loot-comparison { clear:both; margin-top:6px; padding-top:5px; border-top:1px solid rgba(255,255,255,.08); }
+.loot-compare-head { color:var(--text-faint); font-size:.44rem; font-weight:900; letter-spacing:.09em; line-height:1.25; text-transform:uppercase; }
+.loot-compare-head.upgrade, .loot-compare-head.new { color:#79e792; }
+.loot-compare-head.trade { color:#f0cc72; }
+.loot-compare-head.downgrade { color:#ff8a82; }
+.loot-deltas { display:flex; flex-wrap:wrap; gap:3px 5px; margin-top:4px; }
+.loot-delta { color:var(--text-dim); font-size:.47rem; font-weight:800; line-height:1.25; }
+.loot-delta.positive { color:#78e893; }
+.loot-delta.negative { color:#ff8d86; }
+.loot-delta.neutral { color:#aaa1b8; }
 .camp-actions { display:flex; justify-content:center; gap:7px; flex-wrap:wrap; margin:9px 0 2px; }
 .camp-action {
   padding:6px 10px; border-radius:9px; font-size:.58rem; letter-spacing:.04em;
@@ -1076,11 +1112,21 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
   .intro-keys { display:none; }
 }
 @media (max-width:520px) {
-  .loot-grid { gap:5px; }
-  .loot-card { min-height:108px; padding:6px 5px; }
-  .loot-icon { width:38px; height:38px; margin-right:5px; }
-  .loot-name { font-size:.61rem; }
-  .loot-desc { font-size:.5rem; }
+  .loot-grid { grid-template-columns:1fr; gap:7px; }
+  .loot-card {
+    min-height:78px; padding:7px; display:grid; grid-template-columns:42px minmax(0,1fr);
+    grid-template-rows:auto auto auto auto; column-gap:8px; align-items:start;
+  }
+  .loot-icon { grid-column:1; grid-row:1 / 5; width:42px; height:42px; margin:0; float:none; }
+  .loot-rarity, .loot-name, .loot-desc, .loot-comparison { grid-column:2; }
+  .loot-rarity { font-size:.48rem; }
+  .loot-name { margin-top:1px; font-size:.66rem; }
+  .loot-desc { clear:none; padding-top:2px; font-size:.54rem; }
+  .loot-comparison { clear:none; margin-top:5px; }
+  .loot-delta { font-size:.5rem; }
+  .coach-grid { grid-template-columns:1fr; }
+  .coach-card { padding:7px 8px; }
+  .result-overlay .btn, .camp-action { min-height:44px; }
   .stat-card { min-width:66px; padding:6px 8px; }
   .stat-card .sv { font-size:1.05rem; }
   .guide-sheet { padding:12px; }
@@ -1316,21 +1362,25 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
   <div class="event-feed" id="eventFeed" role="log" aria-live="polite" aria-label="События боя"></div>
 
   <!-- ═══ РЕЗУЛЬТАТ ═══ -->
-  <div class="result-overlay" id="resultOverlay">
+  <div class="result-overlay" id="resultOverlay" role="dialog" aria-modal="true" aria-labelledby="resultTitle" aria-describedby="resultSub" aria-hidden="true">
     <div class="result-crest" id="resultCrest">🏆</div>
-    <div class="result-title" id="resultTitle">ПОБЕДА</div>
+    <div class="result-title" id="resultTitle" role="heading" aria-level="1" tabindex="-1">ПОБЕДА</div>
     <div class="result-sub" id="resultSub">Отличный бой!</div>
     <div class="result-stats" id="resultStats"></div>
+    <section class="fight-coach" id="resultCoach" role="region" aria-labelledby="resultCoachTitle" hidden>
+      <div class="coach-heading" id="resultCoachTitle">Разбор боя</div>
+      <div class="coach-grid" id="resultCoachCards"></div>
+    </section>
     <div class="reward-line" id="resultReward"></div>
     <div class="loot-panel" id="lootPanel" hidden>
       <div class="loot-heading">Выбери один трофей</div>
       <div class="loot-grid" id="lootChoices"></div>
       <div class="camp-actions" aria-label="Услуги между боями">
         <button class="btn camp-action" id="rerollLootBtn" type="button">↻ Новый лут · 4 🪙</button>
-        <button class="btn camp-action" id="salvageLootBtn" type="button">Разобрать всё · +2 🪙</button>
+        <button class="btn camp-action" id="salvageLootBtn" type="button">Разобрать витрину · +2 🪙</button>
         <button class="btn camp-action" id="campHealBtn" type="button">✚ Перевязка · 6 🪙</button>
       </div>
-      <div class="camp-hint" id="campHint">Монеты можно потратить перед следующим боем</div>
+      <div class="camp-hint" id="campHint" aria-live="polite">Монеты можно потратить перед следующим боем</div>
     </div>
     <div class="loadout-strip" id="resultLoadout"></div>
     <aside class="demo-offer" id="demoOfferCard" aria-label="Демонстрационный рекламный оффер" hidden>
@@ -1343,7 +1393,7 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
       </div>
       <button class="btn demo-offer-cta" id="demoOfferCta" type="button">Открыть оффер</button>
     </aside>
-    <button class="btn btn-spin" id="restartBtn" aria-label="Начать новый бой" data-tip="Начать новый бой">Сыграть ещё</button>
+    <button class="btn btn-spin" id="restartBtn" aria-label="Продолжить после боя" data-tip="Продолжить после боя">Сыграть ещё</button>
   </div>
 
   <!-- ═══ СТАРТ ═══ -->
@@ -1425,6 +1475,7 @@ html.effects-lite #comboBanner.show { animation:comboLite .72s ease-out forwards
 <!-- Self-hosted SDK: avoids a parser-blocking dependency on telegram.org in mobile WebViews. -->
 <script vite-ignore src="./telegram-web-app.js"></script>
 <script vite-ignore src="./runtime-config.js"></script>
+<script vite-ignore src="./result-intelligence.js"></script>
 <script>
 // ES5-compatible first paint guard: Telegram must dismiss its native loader even
 // when the game engine cannot start in an outdated Android System WebView.
@@ -1878,6 +1929,7 @@ const LOOT_ITEMS = [
 
 const SLOT_NAMES = { gloves:'Перчатки', boots:'Обувь', guard:'Защита', charm:'Талисман' };
 const PROFILE_KEY = 'spin-fighter:reel-fury:v2';
+const RESULT_IQ = window.SpinFighterResultIntelligence;
 
 // ═══════════════════════════════════════════════════════
 //  ЗВУК — процедурный WebAudio, без внешних файлов
@@ -2320,7 +2372,13 @@ class Game {
       tacticalPanel: document.getElementById('tacticalPanel'),
       tacticalScore: document.getElementById('tacticalScore'),
       tacticalMatchups: document.getElementById('tacticalMatchups'),
-      tacticalAdvice: document.getElementById('tacticalAdvice')
+      tacticalAdvice: document.getElementById('tacticalAdvice'),
+      resultOverlay: document.getElementById('resultOverlay'),
+      resultTitle: document.getElementById('resultTitle'),
+      resultCoach: document.getElementById('resultCoach'),
+      resultCoachTitle: document.getElementById('resultCoachTitle'),
+      resultCoachCards: document.getElementById('resultCoachCards'),
+      restartBtn: document.getElementById('restartBtn')
     };
     this.rng = createGameRng();
     this.advancing = false;
@@ -2422,6 +2480,52 @@ class Game {
     else if (this.el.spinBtn && !this.el.spinBtn.disabled) this.el.spinBtn.focus();
   }
 
+  setResultBackgroundInert(active) {
+    ['header','arena','controls','introOverlay'].forEach(function(id) {
+      const target = document.getElementById(id);
+      if (!target) return;
+      if (active) target.setAttribute('inert', '');
+      else target.removeAttribute('inert');
+    });
+  }
+
+  setRestartState(text, label, disabled) {
+    if (!this.el.restartBtn) return;
+    this.el.restartBtn.textContent = text;
+    this.el.restartBtn.setAttribute('aria-label', label);
+    this.el.restartBtn.dataset.tip = label;
+    this.el.restartBtn.disabled = Boolean(disabled);
+  }
+
+  renderFightCoach(outcome) {
+    if (!this.el.resultCoach || !this.el.resultCoachCards) return null;
+    const summary = RESULT_IQ.buildFightCoach(outcome, this.stats, this.player);
+    this.resultCoachSummary = summary;
+    if (!summary || summary.hidden || !summary.cards || !summary.cards.length) {
+      this.el.resultCoach.hidden = true;
+      this.el.resultCoachCards.innerHTML = '';
+      return summary;
+    }
+    this.el.resultCoachTitle.textContent = summary.title;
+    this.el.resultCoachCards.innerHTML = summary.cards.map(function(card) {
+      return '<article class="coach-card ' + card.tone + '">' +
+        '<div class="coach-kicker">' + card.kicker + '</div>' +
+        '<div class="coach-title">' + card.title + '</div>' +
+        '<div class="coach-body">' + card.body + '</div>' +
+        '</article>';
+    }).join('');
+    this.el.resultCoach.hidden = false;
+    return summary;
+  }
+
+  focusResultPrimary(win) {
+    const target = win
+      ? this.el.resultOverlay.querySelector('.loot-card:not(:disabled)')
+      : this.el.resultTitle;
+    if (target && typeof target.focus === 'function') target.focus();
+    else if (this.el.resultTitle) this.el.resultTitle.focus();
+  }
+
   configureDemoOffer() {
     const card = document.getElementById('demoOfferCard');
     const offer = CONFIG.demoOffer;
@@ -2452,7 +2556,7 @@ class Game {
     this.offerViewedForBattle = true;
     Telemetry.track('offer_card_view', {
       network:String(offer.network || 'AdCombo'), offer_id:String(offer.id || ''),
-      geo:String(offer.geo || ''), stage:this.run.stage, result:this.lastResultWin ? 'win' : 'loss'
+      geo:String(offer.geo || ''), stage:this.run.stage, result:this.lastOutcome || (this.lastResultWin ? 'win' : 'loss')
     });
   }
 
@@ -2461,7 +2565,7 @@ class Game {
     if (!CONFIG.offerEnabled || !offer || !offer.offerUrl) return;
     Telemetry.track('offer_cta_click', {
       network:String(offer.network || 'AdCombo'), offer_id:String(offer.id || ''),
-      geo:String(offer.geo || ''), stage:this.run.stage, result:this.lastResultWin ? 'win' : 'loss'
+      geo:String(offer.geo || ''), stage:this.run.stage, result:this.lastOutcome || (this.lastResultWin ? 'win' : 'loss')
     });
     TelegramBridge.openExternal(offer.offerUrl);
   }
@@ -2497,35 +2601,16 @@ class Game {
     return enemy;
   }
 
-  getGearStats() {
-    const out = {
-      damageBonus:0, heavyBonus:0, guardDamage:0, maxHp:0, maxGuard:0,
-      guardAbsorption:0, startFocus:0, maxFocus:0, startUlt:0, ultBonus:0,
-      rewardCoins:0, coinUltBonus:0, healAfterFight:0, nudgeDiscount:0
-    };
-    const slots = ['gloves','boots','guard','charm'];
-    for (let i = 0; i < slots.length; i++) {
-      const item = this.run && this.run.loadout ? this.run.loadout[slots[i]] : null;
-      if (!item) continue;
-      const rarity = RARITIES[item.rarity] || RARITIES.common;
-      const mods = item.mods || {};
-      for (const key in mods) {
-        if (Object.prototype.hasOwnProperty.call(out, key)) out[key] += mods[key] * rarity.mult;
-      }
-    }
-    out.damageBonus = Math.min(.25, out.damageBonus);
-    out.maxHp = Math.min(30, Math.round(out.maxHp));
-    out.maxGuard = Math.min(25, Math.round(out.maxGuard));
-    out.guardAbsorption = Math.min(.12, out.guardAbsorption);
-    out.maxFocus = Math.min(1, Math.round(out.maxFocus));
-    out.startFocus = Math.round(out.startFocus);
-    out.startUlt = Math.min(30, Math.round(out.startUlt));
-    out.ultBonus = Math.min(.25, out.ultBonus);
-    out.rewardCoins = Math.round(out.rewardCoins);
-    out.coinUltBonus = Math.min(6, Math.round(out.coinUltBonus));
-    out.healAfterFight = Math.round(out.healAfterFight);
-    out.nudgeCost = Math.max(1, 2 - Math.floor(out.nudgeDiscount));
-    return out;
+  getGearStats(loadout) {
+    return RESULT_IQ.getGearStats(loadout || (this.run && this.run.loadout) || {}, RARITIES);
+  }
+
+  getEffectiveGearStats(loadout) {
+    return RESULT_IQ.getEffectiveGearStats(loadout || (this.run && this.run.loadout) || {}, RARITIES, CHARACTERS.reeves);
+  }
+
+  getLootComparison(item) {
+    return RESULT_IQ.compareLoot(item, this.run.loadout, RARITIES, CHARACTERS.reeves, SLOT_NAMES);
   }
 
   setupBattle(carry) {
@@ -2557,7 +2642,19 @@ class Game {
     this.gameOver = false;
     this.events = [];
     this.pCombo = null; this.eCombo = null;
-    this.stats = { dealt:0, taken:0, blocked:0, combos:0, bestHit:0, rounds:0 };
+    this.stats = {
+      dealt:0, taken:0, blocked:0, playerBlocked:0, enemyBlocked:0,
+      combos:0, bestHit:0, rounds:0,
+      nudges:0, holdsSet:0, holdsCancelled:0, holdsConsumed:0,
+      focusSpentNudge:0, focusSpentHold:0, ultUses:0,
+      skullSelfDamage:0, skullKO:false,
+      riskyResolves:0, autoRiskyResolves:0, aggressionRiskyResolves:0,
+      focusBankedResolves:0, controlledResolves:0, correctionWorsened:0,
+      stanceRounds:{ aggression:0, technique:0, defense:0 },
+      lastDecision:null
+    };
+    this.currentRoundDecision = null;
+    this.lastOutcome = null;
     this.roundDamage = { dealt:0, taken:0 };
     this.fightCoinDrops = 0;
     this.enemyCoinCharge = 0;
@@ -2574,6 +2671,12 @@ class Game {
     this.offerViewedForBattle = false;
     this.pendingLoot = [];
     this.run.lootChosen = false;
+    this.setResultBackgroundInert(false);
+    if (this.el.resultOverlay) {
+      this.el.resultOverlay.classList.remove('show');
+      this.el.resultOverlay.setAttribute('aria-hidden', 'true');
+    }
+    if (this.el.resultCoach) this.el.resultCoach.hidden = true;
     const offerCard = document.getElementById('demoOfferCard');
     if (offerCard) offerCard.hidden = true;
     if (this.el && this.el.feed) this.el.feed.innerHTML = '';
@@ -2681,11 +2784,13 @@ class Game {
       if (runToken !== this.runToken) return;
       this.playerVisible = this.getVisible(this.playerReels, pIdx);
       this.enemyVisible  = this.getVisible(this.enemyReels,  eIdx);
+      this.stats.holdsConsumed += heldBefore.filter(Boolean).length;
       this.holds = [false, false, false];
       this.enemyHolds = [false, false, false];
       this.spinning = false;
       this.phase = 'correction';
       this.aiTurn();
+      this.captureCorrectionStart();
       this.render();
       this.addEvent('defense', '⏳ Коррекция — нудж/холд или «Разрешить»');
       // Подсветить, если сложилось комбо
@@ -2776,6 +2881,9 @@ class Game {
     vis.bottom = strip[(newIdx+1)%len];
     this.player.focus -= nudgeCost;
     this.playerNudgedThisRound = true;
+    this.stats.nudges++;
+    this.stats.focusSpentNudge += nudgeCost;
+    if (this.currentRoundDecision) this.currentRoundDecision.nudges++;
     this.addEvent('defense', `🔧 Нудж барабана ${reelIdx+1} ${direction === 'up' ? '▲' : '▼'}`);
     this.popup(`−${nudgeCost} ⬦`, this.rel(this.pViews[reelIdx].el), 'focus');
     this.render();
@@ -2794,8 +2902,16 @@ class Game {
     const wasHeld = this.holds[reelIdx];
     if (!wasHeld && this.player.focus < 1) { this.addEvent('system', '❌ Нужен 1 Фокус для холда'); this.flashChip(); return; }
     this.holds[reelIdx] = !wasHeld;
-    if (!wasHeld) { this.player.focus -= 1; Sfx.tick(); }
-    else Sfx.click();
+    if (!wasHeld) {
+      this.player.focus -= 1;
+      this.stats.holdsSet++;
+      this.stats.focusSpentHold++;
+      if (this.currentRoundDecision) this.currentRoundDecision.holdFocus++;
+      Sfx.tick();
+    } else {
+      this.stats.holdsCancelled++;
+      Sfx.click();
+    }
     TelegramBridge.selection();
     this.addEvent('defense', `⏸ ${wasHeld ? 'Снят' : 'Установлен'} холд барабана ${reelIdx+1}`);
     this.render();
@@ -2826,6 +2942,7 @@ class Game {
 
     const pLine = this.getActiveLine(this.playerVisible);
     const eLine = this.getActiveLine(this.enemyVisible);
+    this.captureResolveDecision(pLine);
     this.controlTaxThisLine = { player:false, enemy:false };
     this.pCombo = this.evaluateCombo(pLine);
     this.eCombo = this.evaluateCombo(eLine);
@@ -2837,6 +2954,10 @@ class Game {
       if (!skulls) return combo;
       const selfDamage = 5 * skulls;
       fighter.hp = Math.max(0, fighter.hp - selfDamage);
+      if (isPlayer) {
+        this.stats.skullSelfDamage += selfDamage;
+        if (fighter.hp <= 0) this.stats.skullKO = true;
+      }
       const skullMult = [1, 1.35, 1.70, 2][Math.min(3, skulls)];
       const boosted = { ...combo, mult:combo.mult * skullMult };
       this.addEvent('damage', `💀 Череп ${isPlayer ? '' : 'врага '}: −${selfDamage} HP, линия ×${skullMult}`);
@@ -2960,6 +3081,7 @@ class Game {
     if (this.player.hp <= 0 || this.enemy.hp <= 0) { this.endGame(); return; }
     this.round++;
     this.phase = 'prepare';
+    this.currentRoundDecision = null;
     this.el.round.classList.add('bump');
     setTimeout(() => this.el.round.classList.remove('bump'), 560);
     this.render();
@@ -3056,6 +3178,88 @@ class Game {
     if (raw > softCap) raw = softCap + (raw - softCap) * .35;
     raw = Math.min(raw, hardCap);
     return Math.round(raw);
+  }
+
+  captureCorrectionStart() {
+    const line = this.getActiveLine(this.playerVisible);
+    const forecast = this.forecastExchange(line);
+    this.currentRoundDecision = {
+      round:this.round,
+      startForecast:{ dealt:forecast.dealt, danger:forecast.danger },
+      nudges:0,
+      holdFocus:0
+    };
+  }
+
+  bestLegalNudgeForecast(playerLine, baseForecast) {
+    if (this.isControlled(this.player)) return null;
+    const cost = this.playerNudgedThisRound ? 2 : this.gearStats.nudgeCost;
+    if (this.player.focus < cost) return null;
+    const baseNet = baseForecast.dealt - baseForecast.danger;
+    let best = null;
+    for (let reel = 0; reel < 3; reel++) {
+      if (this.holds[reel]) continue;
+      const visible = this.playerVisible[reel];
+      const candidates = [
+        { direction:'up', symbol:visible.top },
+        { direction:'down', symbol:visible.bottom }
+      ];
+      for (let c = 0; c < candidates.length; c++) {
+        const candidateLine = playerLine.slice();
+        candidateLine[reel] = candidates[c].symbol;
+        const candidateForecast = this.forecastExchange(candidateLine);
+        const improvement = (candidateForecast.dealt - candidateForecast.danger) - baseNet;
+        if (!best || improvement > best.improvement) {
+          best = {
+            reel:reel + 1,
+            direction:candidates[c].direction,
+            cost:cost,
+            improvement:improvement,
+            before:{ dealt:baseForecast.dealt, danger:baseForecast.danger },
+            after:{ dealt:candidateForecast.dealt, danger:candidateForecast.danger }
+          };
+        }
+      }
+    }
+    return best && best.improvement >= 4 ? best : null;
+  }
+
+  captureResolveDecision(playerLine) {
+    const forecast = this.forecastExchange(playerLine);
+    const controlled = this.isControlled(this.player);
+    const current = this.currentRoundDecision || {
+      round:this.round,
+      startForecast:{ dealt:forecast.dealt, danger:forecast.danger },
+      nudges:0,
+      holdFocus:0
+    };
+    current.forecast = { dealt:forecast.dealt, danger:forecast.danger };
+    current.bestNudge = this.bestLegalNudgeForecast(playerLine, forecast);
+    current.autoSpin = this.autoSpin;
+    current.stance = this.stance;
+    current.controlled = controlled;
+    current.holdFocus = this.holds.filter(Boolean).length;
+    current.ultReadyMissed = this.player.ultimate >= this.player.maxUltimate && !this.ultimateActive;
+
+    this.stats.rounds++;
+    this.stats.stanceRounds[this.stance]++;
+    if (forecast.danger >= forecast.dealt + 4) {
+      this.stats.riskyResolves++;
+      if (this.autoSpin) this.stats.autoRiskyResolves++;
+      if (this.stance === 'aggression') this.stats.aggressionRiskyResolves++;
+    }
+    if (controlled) this.stats.controlledResolves++;
+    if (current.nudges > 0 &&
+        current.forecast.dealt - current.forecast.danger <=
+        current.startForecast.dealt - current.startForecast.danger - 4) {
+      this.stats.correctionWorsened++;
+    }
+    const availableCost = this.playerNudgedThisRound ? 2 : this.gearStats.nudgeCost;
+    if (!controlled && current.nudges === 0 && this.player.focus >= availableCost && forecast.danger > forecast.dealt) {
+      this.stats.focusBankedResolves++;
+    }
+    this.stats.lastDecision = current;
+    return current;
   }
 
   forecastExchange(playerLine) {
@@ -3204,6 +3408,8 @@ class Game {
       this.roundDamage.taken += damage;
     }
     this.stats.blocked += absorbed;
+    if (attacker === 'player') this.stats.enemyBlocked += absorbed;
+    else this.stats.playerBlocked += absorbed;
 
     if (ignoresGuard) this.addEvent('special', `🫸 ${damage} урона сквозь гвард`);
     else if (absorbed > 0) this.addEvent('defense', `${attacker === 'player' ? '🤜' : '💥'} ${damage} урона (${absorbed} в гвард)`);
@@ -3571,6 +3777,7 @@ class Game {
 
     this.player.ultimate = 0;
     this.ultimateActive = true;
+    this.stats.ultUses++;
     Sfx.jackpot();
     TelegramBridge.impact('heavy');
     this.el.flash.className = 'gold';
@@ -3601,7 +3808,9 @@ class Game {
     this.phase = 'result';
     const draw = this.enemy.hp <= 0 && this.player.hp <= 0;
     const win = this.enemy.hp <= 0 && !draw;
+    const outcome = win ? 'win' : (draw ? 'draw' : 'loss');
     this.lastResultWin = win;
+    this.lastOutcome = outcome;
 
     if (!this.rewardSettled) {
       this.rewardSettled = true;
@@ -3623,7 +3832,9 @@ class Game {
 
     setTimeout(() => {
       if (runToken !== this.runToken || !this.gameOver) return;
-      document.getElementById('resultOverlay').classList.add('show');
+      this.el.resultOverlay.classList.add('show');
+      this.el.resultOverlay.setAttribute('aria-hidden', 'false');
+      this.setResultBackgroundInert(true);
       document.getElementById('resultCrest').textContent = win ? '🏆' : (draw ? '⚖️' : '💀');
       const t = document.getElementById('resultTitle');
       t.textContent = win ? 'ПОБЕДА' : (draw ? 'НИЧЬЯ' : 'ПОРАЖЕНИЕ');
@@ -3634,35 +3845,37 @@ class Game {
         : (draw ? 'Оба бойца на полу. Забег окончен.' : `${this.enemyChar.name} остановил твой забег.`);
       document.getElementById('resultStats').innerHTML = [
         { v: this.run.stage, l:'Бой' },
-        { v: this.round, l:'Раундов' },
+        { v: this.stats.rounds || this.round, l:'Раундов' },
         { v: this.stats.dealt, l:'Урона нанёс' },
         { v: this.stats.bestHit, l:'Лучший удар' },
         { v: this.stats.combos, l:'Комбо' }
       ].map(s => `<div class="stat-card"><div class="sv">${s.v}</div><div class="sl">${s.l}</div></div>`).join('');
+      const coachSummary = this.renderFightCoach(outcome);
 
       const rewardLine = document.getElementById('resultReward');
       const lootPanel = document.getElementById('lootPanel');
-      const restartBtn = document.getElementById('restartBtn');
       rewardLine.textContent = win ? `Награда: +${this.lastReward} 🪙 · в банке ${this.run.coins}` : `Рекорд забега: бой ${this.profile.bestStage}`;
       if (win) {
         lootPanel.hidden = false;
         this.renderLootChoices();
-        restartBtn.disabled = true;
-        restartBtn.textContent = 'ВЫБЕРИ ТРОФЕЙ';
+        this.setRestartState('ВЫБЕРИ ТРОФЕЙ', 'Сначала выбери один трофей', true);
         this.renderCampActions();
       } else {
         lootPanel.hidden = true;
         document.getElementById('lootChoices').innerHTML = '';
-        restartBtn.disabled = false;
-        restartBtn.textContent = 'НОВЫЙ ЗАБЕГ';
+        this.setRestartState('НОВЫЙ ЗАБЕГ', 'Начать новый забег', false);
       }
       this.renderLoadout('resultLoadout');
       this.renderDemoOffer();
       Telemetry.track('battle_result', {
-        stage:this.run.stage, rounds:this.round,
-        result:win ? 'win' : (draw ? 'draw' : 'loss'),
-        enemy:this.enemyChar.id
+        stage:this.run.stage, rounds:this.stats.rounds || this.round,
+        result:outcome, enemy:this.enemyChar.id,
+        coach_primary_id:coachSummary && coachSummary.cards && coachSummary.cards[0] ? coachSummary.cards[0].id : '',
+        nudges:this.stats.nudges, holds:this.stats.holdsSet, ult_uses:this.stats.ultUses,
+        risky_resolves:this.stats.riskyResolves
       });
+
+      this.focusResultPrimary(win);
 
       if (win) { Sfx.win(); Fx.confetti(); }
       else Sfx.lose();
@@ -3744,11 +3957,23 @@ class Game {
     root.innerHTML = '';
     this.pendingLoot.forEach((item, index) => {
       const rarity = RARITIES[item.rarity] || RARITIES.common;
+      const comparison = this.getLootComparison(item);
+      const currentName = comparison.currentItem ? comparison.currentItem.name : '';
+      const statusLabels = {
+        new:'Новый слот · ' + comparison.slotName,
+        upgrade:'Улучшение · заменит ' + currentName,
+        downgrade:'Слабее · заменит ' + currentName,
+        tradeoff:'Обмен · заменит ' + currentName,
+        same:'Без изменений · заменит ' + currentName,
+        invalid:'Сравнение недоступно'
+      };
+      const statusClasses = { new:'new', upgrade:'upgrade', downgrade:'downgrade', tradeoff:'trade', same:'same', invalid:'same' };
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'loot-card';
       button.style.setProperty('--rarity', rarity.color);
-      button.setAttribute('aria-label', `${rarity.name}: ${item.name}. ${this.lootDescription(item)}`);
+      button.setAttribute('aria-label', `${rarity.name}: ${item.name}. ${this.lootDescription(item)}. ${comparison.accessibleSummary}`);
+      button.setAttribute('aria-pressed', 'false');
       const img = document.createElement('img');
       img.className = 'loot-icon'; img.src = item.asset; img.alt = '';
       const rarityEl = document.createElement('div');
@@ -3757,7 +3982,29 @@ class Game {
       name.className = 'loot-name'; name.textContent = item.name;
       const desc = document.createElement('div');
       desc.className = 'loot-desc'; desc.textContent = this.lootDescription(item);
-      button.appendChild(img); button.appendChild(rarityEl); button.appendChild(name); button.appendChild(desc);
+      const comparisonEl = document.createElement('div');
+      comparisonEl.className = 'loot-comparison';
+      const comparisonHead = document.createElement('div');
+      comparisonHead.className = 'loot-compare-head ' + statusClasses[comparison.status];
+      comparisonHead.textContent = statusLabels[comparison.status];
+      const deltas = document.createElement('div');
+      deltas.className = 'loot-deltas';
+      if (comparison.deltas.length) {
+        comparison.deltas.forEach(function(delta) {
+          const chip = document.createElement('span');
+          chip.className = 'loot-delta ' + delta.tone;
+          chip.textContent = delta.label + ' ' + delta.valueText;
+          deltas.appendChild(chip);
+        });
+      } else {
+        const same = document.createElement('span');
+        same.className = 'loot-delta neutral';
+        same.textContent = 'Эффективные характеристики без изменений';
+        deltas.appendChild(same);
+      }
+      comparisonEl.appendChild(comparisonHead);
+      comparisonEl.appendChild(deltas);
+      button.appendChild(img); button.appendChild(rarityEl); button.appendChild(name); button.appendChild(desc); button.appendChild(comparisonEl);
       button.addEventListener('click', () => this.selectLoot(index));
       root.appendChild(button);
     });
@@ -3788,6 +4035,7 @@ class Game {
     rerollBtn.disabled = !canUseCamp || this.run.lootChosen || this.rewardRerolls >= 2 || this.run.coins < rerollCost;
     rerollBtn.textContent = this.rewardRerolls >= 2 ? '↻ Рероллы исчерпаны' : `↻ Новый лут · ${rerollCost} 🪙`;
     salvageBtn.disabled = !canUseCamp || this.run.lootChosen;
+    salvageBtn.textContent = 'Разобрать витрину · +2 🪙';
     healBtn.disabled = !canUseCamp || !this.run.lootChosen || this.campHealUsed || healOffer.gain <= 0 || this.run.coins < 6;
     if (this.campHealUsed) healBtn.textContent = `✚ Следующий бой +${this.lastCampHealGain} HP`;
     else if (!this.run.lootChosen) healBtn.textContent = '✚ Сначала выбери трофей';
@@ -3795,7 +4043,7 @@ class Game {
     else healBtn.textContent = `✚ +${healOffer.gain} HP · 6 🪙`;
     hint.textContent = message || (this.run.lootChosen
       ? 'Перевязка показывает реальную прибавку к HP следующего боя'
-      : 'До выбора трофея монеты можно потратить на реролл');
+      : 'Реролл меняет витрину; разбор сохраняет надетую экипировку');
     const rewardLine = document.getElementById('resultReward');
     if (rewardLine && canUseCamp) rewardLine.textContent = `Награда: +${this.lastReward} 🪙 · в банке ${this.run.coins}`;
   }
@@ -3823,16 +4071,16 @@ class Game {
       card.disabled = true;
       card.classList.add('dimmed');
     });
-    const restartBtn = document.getElementById('restartBtn');
-    restartBtn.disabled = false;
-    restartBtn.textContent = this.run.stage % 6 === 0 ? 'НОВЫЙ КРУГ' : 'СЛЕДУЮЩИЙ БОЙ';
+    const nextLabel = this.run.stage % 6 === 0 ? 'Начать новый круг' : 'Перейти к следующему бою';
+    this.setRestartState(this.run.stage % 6 === 0 ? 'НОВЫЙ КРУГ' : 'СЛЕДУЮЩИЙ БОЙ', nextLabel, false);
     this.renderLoadout('resultLoadout');
-    this.renderCampActions('Лут разобран · +2 🪙 · можно купить перевязку');
+    this.renderCampActions('Витрина разобрана · +2 🪙 · экипировка сохранена');
     this.addEvent('special', '🪙 Трофеи разобраны на 2 монеты');
     Telemetry.track('loot_salvaged', { stage:this.run.stage, coins:this.run.coins });
     this.render();
     Sfx.tick();
     TelegramBridge.selection();
+    this.el.restartBtn.focus();
   }
 
   buyCampHeal() {
@@ -3859,15 +4107,19 @@ class Game {
       card.disabled = true;
       card.classList.toggle('selected', cardIndex === index);
       card.classList.toggle('dimmed', cardIndex !== index);
+      card.setAttribute('aria-pressed', String(cardIndex === index));
     });
-    const restartBtn = document.getElementById('restartBtn');
-    restartBtn.disabled = false;
-    restartBtn.textContent = this.run.stage % 6 === 0 ? 'НОВЫЙ КРУГ' : 'СЛЕДУЮЩИЙ БОЙ';
+    const nextLabel = this.run.stage % 6 === 0 ? 'Начать новый круг' : 'Перейти к следующему бою';
+    this.setRestartState(this.run.stage % 6 === 0 ? 'НОВЫЙ КРУГ' : 'СЛЕДУЮЩИЙ БОЙ', nextLabel, false);
     this.renderLoadout('resultLoadout');
     this.renderCampActions('Трофей экипирован · можно потратить монеты на перевязку');
     this.addEvent('special', `🎁 Экипировано: ${item.name}`);
+    Telemetry.track('loot_selected', { stage:this.run.stage, item:item.id, rarity:item.rarity, slot:item.slot });
     Sfx.combo();
     TelegramBridge.notification('success');
+    const healBtn = document.getElementById('campHealBtn');
+    if (healBtn && !healBtn.disabled) healBtn.focus();
+    else this.el.restartBtn.focus();
   }
 
   renderLoadout(containerId) {
@@ -3898,7 +4150,9 @@ class Game {
     this.advancing = true;
     const restartBtn = document.getElementById('restartBtn');
     restartBtn.disabled = true;
-    document.getElementById('resultOverlay').classList.remove('show');
+    this.el.resultOverlay.classList.remove('show');
+    this.el.resultOverlay.setAttribute('aria-hidden', 'true');
+    this.setResultBackgroundInert(false);
     if (this.lastResultWin && this.run.lootChosen) {
       const carry = { hp:this.player.hp, ultimate:this.player.ultimate, campHealBonus:this.campHealBonus };
       this.run.stage++;
@@ -4104,7 +4358,9 @@ class Game {
       view.el.classList.remove('spinning', 'landed');
     });
     this.el.game.classList.remove('shake-lite', 'shake-mid', 'shake-big');
-    document.getElementById('resultOverlay').classList.remove('show');
+    this.el.resultOverlay.classList.remove('show');
+    this.el.resultOverlay.setAttribute('aria-hidden', 'true');
+    this.setResultBackgroundInert(false);
     this.reset();
     this.buildReels();
     this.render();
@@ -4174,7 +4430,8 @@ class Game {
           if (focusable.length) {
             const first = focusable[0];
             const last = focusable[focusable.length - 1];
-            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            const activeIndex = focusable.indexOf(document.activeElement);
+            if (e.shiftKey && (document.activeElement === first || activeIndex < 0)) { e.preventDefault(); last.focus(); }
             else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
           }
         }
@@ -4184,8 +4441,27 @@ class Game {
         if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); document.getElementById('startBtn').click(); }
         return;
       }
-      if (this.gameOver && (e.code === 'Space' || e.code === 'Enter')) {
-        e.preventDefault(); document.getElementById('restartBtn').click(); return;
+      if (this.gameOver && this.el.resultOverlay.classList.contains('show')) {
+        if (e.code === 'Tab') {
+          const focusable = Array.prototype.slice.call(this.el.resultOverlay.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+            .filter(function(node) { return !node.disabled && node.getClientRects().length > 0; });
+          if (focusable.length) {
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            const activeIndex = focusable.indexOf(document.activeElement);
+            if (e.shiftKey && (document.activeElement === first || activeIndex < 0)) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+          }
+        }
+        if (e.code === 'Space' || e.code === 'Enter') {
+          const target = e.target;
+          const interactive = target && target.closest && target.closest('button, [href], input, select, textarea, summary');
+          if (!interactive && !this.el.restartBtn.disabled) {
+            e.preventDefault();
+            this.el.restartBtn.click();
+          }
+        }
+        return;
       }
       switch (e.code) {
         case 'Space':      e.preventDefault(); this.primaryAction(); break;
@@ -4208,8 +4484,9 @@ class Game {
 
 // Небольшой read-only контракт для smoke-тестов и проверки баланса.
 window.__SPIN_FIGHTER_V2__ = {
-  version:'2.2.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
+  version:'2.3.0', symbols:SYMBOLS, interactions:INTERACTIONS, stances:STANCES,
   enemies:ENEMY_ROSTER, loot:LOOT_ITEMS, rarities:RARITIES,
+  resultIntelligence:RESULT_IQ,
   performance:{ batteryMode:LITE_EFFECTS, motionFps:LITE_EFFECTS ? 30 : 60, fxFrameMs:LITE_EFFECTS ? 42 : 0 }
 };
 

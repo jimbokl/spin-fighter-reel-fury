@@ -16,7 +16,7 @@ function idsIn(section) {
   return [...section.matchAll(/\bid:'([^']+)'/g)].map(match => match[1]);
 }
 
-assert.match(source, /version:'2\.2\.0'/, 'v2.2.0 runtime contract is missing');
+assert.match(source, /version:'2\.3\.0'/, 'v2.3.0 runtime contract is missing');
 assert.ok(!source.includes('?.'), 'Optional chaining can break older Telegram Android WebViews');
 assert.ok(!source.includes('??'), 'Nullish coalescing can break older Telegram Android WebViews');
 assert.ok(!source.includes("call('requestFullscreen')"), 'The Mini App must stay in Telegram standard view');
@@ -34,6 +34,13 @@ assert.match(source, /renderTacticalForecast\(\)/, 'Collision forecast renderer 
 assert.match(source, /guide-catalog/, 'The full symbol catalog must stay collapsed on first view');
 assert.match(source, /setGuideBackgroundInert\(true\)/, 'Guide must isolate background controls');
 assert.match(source, /completed && !this\.profile\.seenGuide/, 'Dismissed guide must not be persisted as completed');
+assert.ok(existsSync(resolve(root, 'public/result-intelligence.js')), 'Result intelligence module is missing');
+assert.match(source, /src="\.\/result-intelligence\.js"/, 'Result intelligence module is not loaded');
+assert.match(source, /id="resultOverlay" role="dialog" aria-modal="true"/, 'Result screen needs modal dialog semantics');
+assert.match(source, /id="resultCoach" role="region"/, 'Personalized fight coach is missing');
+assert.match(source, /getLootComparison\(item\)/, 'Effective loot comparison is missing');
+assert.match(source, /captureResolveDecision\(playerLine\)/, 'Fight decision instrumentation is missing');
+assert.match(source, /const interactive = target && target\.closest/, 'Result keyboard guard is missing');
 assert.ok(!source.includes('id="resolveBtn"'), 'Resolve must reuse the primary SPIN slot');
 assert.match(source, /const LITE_EFFECTS =/, 'Adaptive WebView effects mode is missing');
 assert.match(source, /for \(let rep = 0; rep < 2; rep\+\+\)/, 'Reel DOM must stay at two seamless copies');
